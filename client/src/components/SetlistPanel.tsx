@@ -1,0 +1,396 @@
+import React, { useState } from 'react';
+import type { Setlist, SetlistMarker, ShowState, Song } from '@aura18/shared';
+import { ArrowDown, ArrowUp, Check, GripVertical, Plus, Printer, Settings2, SplitSquareVertical, Trash2, X } from 'lucide-react';
+
+export const formatDuration = (sec: number) => {
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+};
+
+/** 2026-12-20 -> 20/12/2026 */
+export const formatDate = (iso?: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso ?? '');
+};
+
+const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+interface SetlistPanelProps {
+  show: ShowState;
+  activeSetlist: Setlist | null;
+  setlistSongs: Song[];
+  activeSong: Song | null;
+  onActivateSong: (song: Song) => void;
+  onRefreshShow: (show: ShowState) => void;
+}
+
+async function post(url: string, body: unknown, method = 'POST') {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({}));
+}
+
+/** The active setlist: choose/create/edit/delete setlists, reorder songs, Set/Pausa/Bis dividers */
+export const SetlistPanel: React.FC<SetlistPanelProps> = ({
+  show,
+  activeSetlist,
+  setlistSongs,
+  activeSong,
+  onActivateSong,
+  onRefreshShow,
+}) => {
+  const [creating, setCreating] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Pick<Setlist, 'name' | 'date' | 'venue'> | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
+
+  const markers = [...(activeSetlist?.markers ?? [])].sort((a, b) => a.index - b.index);
+
+  const saveSetlist = async (patch: Partial<Setlist>) => {
+    if (!activeSetlist) return;
+    const d = await post('/api/show/setlists', { ...activeSetlist, ...patch });
+    if (d.show) onRefreshShow(d.show);
+  };
+
+  const setSongsAndMarkers = (songIds: string[], nextMarkers: SetlistMarker[] = markers) =>
+    saveSetlist({ songIds, markers: nextMarkers });
+
+  const moveSong = (from: number, to: number) => {
+    if (!activeSetlist || from === to || to < 0 || to >= activeSetlist.songIds.length) return;
+    const ids = [...activeSetlist.songIds];
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    void setSongsAndMarkers(ids); // dividers stay where they are (they mark positions)
+  };
+
+  const removeSong = (idx: number) => {
+    if (!activeSetlist) return;
+    const ids = activeSetlist.songIds.filter((_, i) => i !== idx);
+    void setSongsAndMarkers(
+      ids,
+      markers.map((m) => (m.index > idx ? { ...m, index: m.index - 1 } : m)),
+    );
+  };
+
+  const addMarker = (label: string) => {
+    if (!activeSetlist) return;
+    const at = activeSetlist.songIds.length; // at the end; move it with the arrows
+    void setSongsAndMarkers(activeSetlist.songIds, [...markers, { id: `mk-${Date.now().toString(36)}`, index: at, label }]);
+  };
+  const updateMarker = (id: string, patch: Partial<SetlistMarker>) =>
+    setSongsAndMarkers(
+      activeSetlist?.songIds ?? [],
+      markers.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    );
+  const deleteMarker = (id: string) => setSongsAndMarkers(activeSetlist?.songIds ?? [], markers.filter((m) => m.id !== id));
+
+  const createSetlist = async () => {
+    if (!creating?.trim()) return;
+    const d = await post('/api/show/setlists', { name: creating.trim(), songIds: [] });
+    if (d.show) onRefreshShow(d.show);
+    setCreating(null);
+  };
+
+  const deleteSetlist = async () => {
+    if (!activeSetlist) return;
+    const r = await fetch(`/api/show/setlists/${activeSetlist.id}`, { method: 'DELETE' });
+    const d = await r.json().catch(() => ({}));
+    if (d.show) onRefreshShow(d.show);
+    setConfirmDelete(false);
+    setEditing(null);
+  };
+
+  // Durations: whole setlist and each block between dividers
+  const total = setlistSongs.reduce((sum, s) => sum + (s.durationSec || 0), 0);
+  const blockDuration = (fromIdx: number) => {
+    const next = markers.find((m) => m.index > fromIdx);
+    const end = next ? next.index : setlistSongs.length;
+    return setlistSongs.slice(fromIdx, end).reduce((sum, s) => sum + (s.durationSec || 0), 0);
+  };
+
+  const print = () => {
+    if (!activeSetlist) return;
+    const w = window.open('', '_blank', 'width=800,height=900');
+    if (!w) return;
+    const rows: string[] = [];
+    setlistSongs.forEach((s, i) => {
+      for (const m of markers.filter((mk) => mk.index === i)) {
+        rows.push(`<tr><td colspan="4" style="padding:14px 8px 6px;font-weight:bold;font-size:15px;border-bottom:1px solid #999;">${escapeHtml(m.label)} <span style="font-weight:normal;color:#666;">${formatDuration(blockDuration(m.index))}</span></td></tr>`);
+      }
+      rows.push(
+        `<tr><td style="padding:8px;font-weight:bold;">${i + 1}.</td><td style="padding:8px;font-weight:bold;font-size:18px;">${escapeHtml(s.title)}</td><td style="padding:8px;color:#555;">${escapeHtml(s.artist)}</td><td style="padding:8px;font-family:monospace;white-space:nowrap;">${escapeHtml(s.key)} · ${s.bpm} BPM · ${formatDuration(s.durationSec || 0)}</td></tr>`,
+      );
+    });
+    for (const m of markers.filter((mk) => mk.index >= setlistSongs.length)) {
+      rows.push(`<tr><td colspan="4" style="padding:14px 8px 6px;font-weight:bold;font-size:15px;border-bottom:1px solid #999;">${escapeHtml(m.label)}</td></tr>`);
+    }
+    const sub = [formatDate(activeSetlist.date), activeSetlist.venue].filter(Boolean).map((x) => escapeHtml(String(x))).join(', ');
+    w.document.write(`<html><head><title>${escapeHtml(activeSetlist.name)}</title></head>
+      <body style="font-family:sans-serif;padding:24px;">
+        <h1 style="margin-bottom:4px;">${escapeHtml(activeSetlist.name)}</h1>
+        <p style="color:#666;margin-top:0;">${sub}${sub ? ' — ' : ''}${setlistSongs.length} brani, ${formatDuration(total)}</p>
+        <table style="width:100%;border-collapse:collapse;border-top:2px solid #000;">${rows.join('')}</table>
+      </body></html>`);
+    w.document.close();
+    w.print();
+  };
+
+  const field = 'h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-sm text-white';
+  const smallBtn = 'h-9 px-2.5 rounded-lg bg-[#151c2c] hover:bg-[#1e273d] border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1 cursor-pointer';
+
+  // A plain render function (not a nested component): the rename field keeps focus while typing
+  const renderMarker = (m: SetlistMarker, pos: number) => (
+    <div key={m.id} className="flex items-center gap-2 pt-2 pb-1 px-1 border-b border-amber-400/30">
+      <SplitSquareVertical className="w-4 h-4 text-amber-300 shrink-0" aria-hidden />
+      {renaming?.id === m.id ? (
+        <form
+          className="flex-1 flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (renaming.label.trim()) void updateMarker(m.id, { label: renaming.label.trim().slice(0, 30) });
+            setRenaming(null);
+          }}
+        >
+          <input autoFocus value={renaming.label} onChange={(e) => setRenaming({ id: m.id, label: e.target.value })} aria-label="Nome del divisore" className={`${field} flex-1 h-8`} />
+          <button type="submit" className="p-1.5 text-emerald-300 cursor-pointer" aria-label="Salva nome">
+            <Check className="w-4 h-4" />
+          </button>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setRenaming({ id: m.id, label: m.label })} className="flex-1 text-left text-sm font-bold text-amber-200 cursor-pointer" title="Cambia nome">
+          {m.label}
+          {pos < setlistSongs.length && <span className="ml-2 font-normal text-[11px] text-slate-400">{formatDuration(blockDuration(m.index))}</span>}
+        </button>
+      )}
+      <button type="button" disabled={m.index <= 0} onClick={() => updateMarker(m.id, { index: m.index - 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${m.label} su`}>
+        <ArrowUp className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" disabled={m.index >= setlistSongs.length} onClick={() => updateMarker(m.id, { index: m.index + 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${m.label} giù`}>
+        <ArrowDown className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" onClick={() => deleteMarker(m.id)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" aria-label={`Elimina ${m.label}`}>
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="lg:col-span-6 console-panel rounded-2xl p-4 flex flex-col gap-3">
+      {/* Choose / create */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {creating !== null ? (
+          <form
+            className="flex-1 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void createSetlist();
+            }}
+          >
+            <input autoFocus value={creating} maxLength={60} onChange={(e) => setCreating(e.target.value)} placeholder="Nome della nuova scaletta" aria-label="Nome della nuova scaletta" className={`${field} flex-1`} />
+            <button type="submit" disabled={!creating.trim()} className="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer disabled:opacity-40">
+              Crea
+            </button>
+            <button type="button" onClick={() => setCreating(null)} className={smallBtn}>
+              Annulla
+            </button>
+          </form>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 min-w-0">
+              <select
+                value={activeSetlist?.id ?? ''}
+                aria-label="Scaletta"
+                onChange={async (e) => {
+                  setEditing(null);
+                  const d = await post('/api/show/activate', { activeSetlistId: e.target.value });
+                  if (d.show) onRefreshShow(d.show);
+                }}
+                className="h-9 px-2.5 rounded-lg bg-[#070a10] border border-cyan-400/40 text-sm font-bold text-cyan-300 min-w-0 max-w-[220px]"
+              >
+                {show.setlists.map((sl) => (
+                  <option key={sl.id} value={sl.id}>
+                    {sl.name} ({sl.songIds.length})
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={() => setCreating('')} className={smallBtn}>
+                <Plus className="w-3.5 h-3.5" /> Nuova
+              </button>
+              {activeSetlist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    setEditing(editing ? null : { name: activeSetlist.name, date: activeSetlist.date ?? '', venue: activeSetlist.venue ?? '' });
+                  }}
+                  className={smallBtn}
+                  aria-expanded={Boolean(editing)}
+                  aria-label="Impostazioni della scaletta"
+                  title="Nome, data, luogo, elimina"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <button type="button" onClick={print} disabled={!activeSetlist} className={smallBtn}>
+              <Printer className="w-3.5 h-3.5 text-cyan-400" /> Stampa
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Setlist settings */}
+      {editing && activeSetlist && (
+        <form
+          className="flex flex-col gap-2 p-3 rounded-xl bg-[#080b12] border border-white/10"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await saveSetlist({ name: editing.name.trim() || activeSetlist.name, date: editing.date, venue: editing.venue });
+            setEditing(null);
+          }}
+        >
+          <label className="flex flex-col gap-1 text-[11px] text-slate-400">
+            Nome
+            <input value={editing.name} maxLength={60} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={field} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-[11px] text-slate-400">
+              Data
+              <input type="date" value={editing.date ?? ''} onChange={(e) => setEditing({ ...editing, date: e.target.value })} className={field} />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] text-slate-400">
+              Luogo
+              <input value={editing.venue ?? ''} maxLength={80} onChange={(e) => setEditing({ ...editing, venue: e.target.value })} placeholder="es. Pub Centrale" className={field} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {confirmDelete ? (
+              <span className="flex items-center gap-2 text-xs text-slate-300">
+                Eliminare “{activeSetlist.name}”? I brani restano nel repertorio.
+                <button type="button" onClick={deleteSetlist} className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer">
+                  Elimina
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className="h-8 px-2 text-slate-400 cursor-pointer">
+                  Annulla
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setConfirmDelete(true)} className="h-8 px-2.5 rounded-lg text-xs text-slate-400 hover:text-red-400 flex items-center gap-1 cursor-pointer">
+                <Trash2 className="w-3.5 h-3.5" /> Elimina scaletta
+              </button>
+            )}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setEditing(null)} className={smallBtn}>
+                Annulla
+              </button>
+              <button type="submit" className="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer">
+                Salva
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Summary + dividers */}
+      {activeSetlist && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>
+            {[formatDate(activeSetlist.date), activeSetlist.venue].filter(Boolean).join(', ')}
+            {activeSetlist.date || activeSetlist.venue ? ' — ' : ''}
+            {setlistSongs.length} brani, durata {formatDuration(total)}
+          </span>
+          <span className="flex items-center gap-1">
+            Aggiungi:
+            {['Set', 'Pausa', 'Bis'].map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => addMarker(l === 'Set' ? `Set ${markers.filter((m) => m.label.startsWith('Set')).length + 1}` : l)}
+                className="h-7 px-2 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 font-semibold cursor-pointer"
+              >
+                {l}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+
+      {setlistSongs.length === 0 && markers.length === 0 ? (
+        <div className="py-12 text-center text-xs text-slate-500 bg-[#080b12] rounded-xl border border-white/[0.06]">
+          Scaletta vuota. Aggiungi brani dal repertorio con “+ Scaletta”.
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {setlistSongs.map((song, idx) => {
+            const isActive = activeSong?.id === song.id;
+            return (
+              <React.Fragment key={`${song.id}-${idx}`}>
+                {markers
+                  .filter((m) => m.index === idx)
+                  .map((m) => renderMarker(m, idx))}
+                <div
+                  draggable
+                  onDragStart={(e) => {
+                    setDragFrom(idx);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    if (dragFrom === null) return;
+                    e.preventDefault();
+                    setDragOver(idx);
+                  }}
+                  onDragLeave={() => setDragOver((cur) => (cur === idx ? null : cur))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragFrom !== null) moveSong(dragFrom, idx);
+                    setDragFrom(null);
+                    setDragOver(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragFrom(null);
+                    setDragOver(null);
+                  }}
+                  className={`rounded-xl border transition-all flex items-center justify-between gap-2 p-2.5 ${
+                    isActive ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_16px_rgba(6,182,212,0.2)]' : 'bg-[#0b0f18] border-white/10 hover:border-white/25'
+                  } ${dragOver === idx && dragFrom !== idx ? 'ring-2 ring-cyan-400/70' : ''} ${dragFrom === idx ? 'opacity-50' : ''}`}
+                >
+                  <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab hidden sm:block" aria-hidden />
+                  <button type="button" onClick={() => onActivateSong(song)} className="flex-1 text-left flex items-center gap-3 cursor-pointer min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-[#070a10] border border-white/10 flex items-center justify-center text-xs font-mono-num font-bold text-cyan-300 shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white truncate">{song.title}</div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {song.artist} · <span className="font-mono-num text-cyan-300">{song.key}</span> · <span className="font-mono-num">{song.bpm} BPM</span> ·{' '}
+                        <span className="font-mono-num">{formatDuration(song.durationSec || 0)}</span>
+                      </div>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${song.title} su`}>
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" disabled={idx === setlistSongs.length - 1} onClick={() => moveSong(idx, idx + 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${song.title} giù`}>
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" onClick={() => removeSong(idx)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" title="Togli dalla scaletta" aria-label={`Togli ${song.title} dalla scaletta`}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </React.Fragment>
+            );
+          })}
+          {markers
+            .filter((m) => m.index >= setlistSongs.length)
+            .map((m) => renderMarker(m, setlistSongs.length))}
+        </div>
+      )}
+    </div>
+  );
+};

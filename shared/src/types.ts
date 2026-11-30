@@ -600,6 +600,15 @@ export interface Setlist {
   venue?: string;
   date?: string;
   songIds: string[];
+  /** Dividers shown before the song at `index` ("Set 2", "Pausa", "Bis"); index = length: at the end */
+  markers?: SetlistMarker[];
+}
+
+export interface SetlistMarker {
+  id: string;
+  /** Position: shown before songIds[index] */
+  index: number;
+  label: string;
 }
 
 export interface ShowState {

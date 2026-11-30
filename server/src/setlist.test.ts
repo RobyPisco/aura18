@@ -68,3 +68,28 @@ test('Upload only real PDFs, replace, remove; deleting the song deletes its PDF'
   store.deleteSong(s.id);
   assert.equal(fs.existsSync(f), false);
 });
+
+test('Setlist dividers (Set/Pausa/Bis) are validated and kept in range', async () => {
+  const { SetlistStore } = await import('./setlistStore.js');
+  const store = new SetlistStore();
+  const a = store.upsertSong({ title: 'A' });
+  const b = store.upsertSong({ title: 'B' });
+  const sl = store.upsertSetlist({ name: '  Festa  ', songIds: [a.id, b.id] });
+  assert.equal(sl.name, 'Festa');
+  const saved = store.upsertSetlist({
+    id: sl.id,
+    markers: [
+      { id: 'm1', index: 0, label: 'Set 1' },
+      { id: 'm2', index: 99, label: 'Bis' }, // beyond the end -> clamped to the end
+      { id: 'm3', index: 1.5, label: 'rotto' } as never, // invalid -> dropped
+      { id: 'm4', index: 1, label: '   ' }, // empty label -> default
+    ],
+  });
+  assert.deepEqual(
+    saved.markers!.map((m) => [m.id, m.index, m.label]),
+    [['m1', 0, 'Set 1'], ['m2', 2, 'Bis'], ['m4', 1, 'Set']],
+  );
+  store.deleteSetlist(sl.id);
+  assert.ok(!store.getState().setlists.some((s) => s.id === sl.id));
+  assert.ok(store.getState().songs.some((s) => s.id === a.id), 'songs stay in the repertoire');
+});

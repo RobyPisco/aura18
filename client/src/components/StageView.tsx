@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { MetronomeTimerPanel } from './MetronomeTimerPanel';
 import { MusicStandView } from './MusicStandView';
+import { SetlistPanel, formatDuration } from './SetlistPanel';
 import { TeleprompterView } from './TeleprompterView';
 
 type StageSubTab = 'setlist' | 'stand' | 'prompter' | 'metronome';
@@ -182,39 +183,6 @@ export const StageView: React.FC<StageViewProps> = ({
     });
     const d = await r.json();
     if (d.show) onRefreshShow(d.show);
-  };
-
-  const createNewSetlist = async () => {
-    const name = window.prompt('Nome nuova scaletta (es. Festa Estate 2026):');
-    if (!name?.trim()) return;
-    const r = await fetch('/api/show/setlists', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name.trim(), songIds: [] }),
-    });
-    const d = await r.json();
-    if (d.show) onRefreshShow(d.show);
-  };
-
-  const handlePrintSetlist = () => {
-    if (!activeSetlist) return;
-    const w = window.open('', '_blank', 'width=800,height=900');
-    if (!w) return;
-    const rows = setlistSongs
-      .map(
-        (s, i) =>
-          `<tr><td style="padding:8px;font-weight:bold;">${i + 1}.</td><td style="padding:8px;font-weight:bold;font-size:18px;">${s.title}</td><td style="padding:8px;color:#555;">${s.artist}</td><td style="padding:8px;font-family:monospace;">${s.key} · ${s.bpm} BPM</td></tr>`,
-      )
-      .join('');
-    w.document.write(`
-      <html><head><title>${activeSetlist.name}</title></head>
-      <body style="font-family:sans-serif;padding:24px;">
-        <h1 style="margin-bottom:4px;">${activeSetlist.name}</h1>
-        <p style="color:#666;margin-top:0;">${activeSetlist.date ?? ''} ${activeSetlist.venue ? '· ' + activeSetlist.venue : ''}</p>
-        <table style="width:100%;border-collapse:collapse;border-top:2px solid #000;">${rows}</table>
-      </body></html>`);
-    w.document.close();
-    w.print();
   };
 
   const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -436,125 +404,14 @@ export const StageView: React.FC<StageViewProps> = ({
       {subTab === 'setlist' && (
         <div className="flex-1 overflow-y-auto p-4 min-h-0">
           <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* Left: Active Setlist Big Stage Buttons */}
-            <div className="lg:col-span-6 console-panel rounded-2xl p-4 flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <select
-                    value={activeSetlist?.id ?? ''}
-                    onChange={async (e) => {
-                      const r = await fetch('/api/show/activate', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ activeSetlistId: e.target.value }),
-                      });
-                      const d = await r.json();
-                      if (d.show) onRefreshShow(d.show);
-                    }}
-                    className="h-9 px-2.5 rounded-lg bg-[#070a10] border border-cyan-400/40 text-sm font-bold text-cyan-300"
-                  >
-                    {show.setlists.map((sl) => (
-                      <option key={sl.id} value={sl.id}>
-                        {sl.name} ({sl.songIds.length})
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={createNewSetlist}
-                    className="h-9 px-2.5 rounded-lg bg-[#151c2c] hover:bg-[#1e273d] border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Nuova
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={handlePrintSetlist}
-                  className="h-9 px-3 rounded-lg bg-[#151c2c] hover:bg-[#1e273d] border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5 text-cyan-400" />
-                  Stampa PDF
-                </button>
-              </div>
-
-              {setlistSongs.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-500 bg-[#080b12] rounded-xl border border-white/[0.06]">
-                  Scaletta vuota. Aggiungi brani dal Repertorio a destra!
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {setlistSongs.map((song, idx) => {
-                    const isActive = activeSong?.id === song.id;
-                    return (
-                      <div
-                        key={`${song.id}-${idx}`}
-                        className={`rounded-xl border transition-all flex items-center justify-between gap-2 p-2.5 ${
-                          isActive
-                            ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_16px_rgba(6,182,212,0.2)]'
-                            : 'bg-[#0b0f18] border-white/10 hover:border-white/25'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => activateSong(song)}
-                          className="flex-1 text-left flex items-center gap-3 cursor-pointer min-w-0"
-                        >
-                          <span className="w-7 h-7 rounded-lg bg-[#070a10] border border-white/10 flex items-center justify-center text-xs font-mono-num font-bold text-cyan-300 shrink-0">
-                            {idx + 1}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-white truncate">{song.title}</div>
-                            <div className="text-[11px] text-slate-400 truncate">
-                              {song.artist} · <span className="font-mono-num text-cyan-300">{song.key}</span> ·{' '}
-                              <span className="font-mono-num">{song.bpm} BPM</span>
-                            </div>
-                          </div>
-                        </button>
-
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => {
-                              const ids = [...(activeSetlist?.songIds ?? [])];
-                              [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]];
-                              updateSetlistSongs(ids);
-                            }}
-                            className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === setlistSongs.length - 1}
-                            onClick={() => {
-                              const ids = [...(activeSetlist?.songIds ?? [])];
-                              [ids[idx], ids[idx + 1]] = [ids[idx + 1], ids[idx]];
-                              updateSetlistSongs(ids);
-                            }}
-                            className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const ids = (activeSetlist?.songIds ?? []).filter((_, i) => i !== idx);
-                              updateSetlistSongs(ids);
-                            }}
-                            className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer"
-                            title="Rimuovi dalla scaletta"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
+            <SetlistPanel
+              show={show}
+              activeSetlist={activeSetlist}
+              setlistSongs={setlistSongs}
+              activeSong={activeSong}
+              onActivateSong={activateSong}
+              onRefreshShow={onRefreshShow}
+            />
             {/* Right: Repertoire & Song Editor */}
             <div className="lg:col-span-6 console-panel rounded-2xl p-4 flex flex-col gap-3">
               {editingSong ? (
@@ -611,6 +468,22 @@ export const StageView: React.FC<StageViewProps> = ({
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs font-mono-num text-white"
                     />
                   </div>
+                  <label className="flex items-center gap-2 text-[11px] text-slate-400">
+                    Durata (min:sec)
+                    <input
+                      key={editingSong.id ?? 'new'}
+                      defaultValue={formatDuration(editingSong.durationSec ?? 210)}
+                      onBlur={(e) => {
+                        const m = /^(\d{1,2}):([0-5]\d)$/.exec(e.target.value.trim());
+                        if (m) setEditingSong({ ...editingSong, durationSec: Number(m[1]) * 60 + Number(m[2]) });
+                        else e.target.value = formatDuration(editingSong.durationSec ?? 210);
+                      }}
+                      placeholder="3:30"
+                      inputMode="numeric"
+                      className="h-9 w-20 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs font-mono-num text-white"
+                    />
+                    <span>serve al gobbo e al totale della scaletta</span>
+                  </label>
                   <div className="grid grid-cols-3 gap-2">
                     <input
                       value={editingSong.startNote ?? ''}

@@ -258,7 +258,20 @@ export class SetlistStore {
     this.save();
   }
 
-  public upsertSetlist(setlist: Partial<Setlist> & { id?: string }): Setlist {
+  public upsertSetlist(input: Partial<Setlist> & { id?: string }): Setlist {
+    const setlist = { ...input };
+    if (setlist.markers !== undefined) {
+      const max = (setlist.songIds ?? this.show.setlists.find((s) => s.id === setlist.id)?.songIds ?? []).length;
+      setlist.markers = (Array.isArray(setlist.markers) ? setlist.markers : [])
+        .filter((m) => m && typeof m.label === 'string' && Number.isInteger(m.index))
+        .slice(0, 30)
+        .map((m) => ({
+          id: typeof m.id === 'string' ? m.id.slice(0, 32) : `mk-${Math.random().toString(36).slice(2, 8)}`,
+          index: Math.max(0, Math.min(max, m.index)),
+          label: m.label.trim().slice(0, 30) || 'Set',
+        }));
+    }
+    if (typeof setlist.name === 'string') setlist.name = setlist.name.trim().slice(0, 60) || 'Scaletta';
     const existing = setlist.id ? this.show.setlists.find((s) => s.id === setlist.id) : undefined;
     if (existing) {
       Object.assign(existing, setlist);
