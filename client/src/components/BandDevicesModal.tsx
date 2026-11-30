@@ -43,7 +43,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
 
   const updateDevice = async (
     id: string,
-    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'assignedBuses' | 'allowedChannels'>>,
+    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'assignedBuses' | 'allowedChannels' | 'canControlBacking'>>,
   ) => {
     const r = await fetch(`/api/devices/${id}`, {
       method: 'PATCH',
@@ -275,6 +275,17 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                         </div>
                       )}
 
+                      {(dev.role === 'monitor_bus' || dev.role === 'monitor_all') && (
+                        <label className="h-8 px-2.5 rounded-lg bg-[#141b2a] border border-white/10 text-[11px] font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer" title="Per esempio il telefono del cantante">
+                          <input
+                            type="checkbox"
+                            checked={dev.canControlBacking === true}
+                            onChange={(e) => updateDevice(dev.id, { canControlBacking: e.target.checked })}
+                            className="w-4 h-4 accent-emerald-400"
+                          />
+                          Può avviare le basi
+                        </label>
+                      )}
                       {(dev.role === 'monitor_bus' || dev.role === 'monitor_all') && (
                         <button
                           type="button"

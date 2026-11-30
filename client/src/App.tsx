@@ -154,6 +154,10 @@ export const App: React.FC = () => {
     resetAll,
     keepChanges,
     sessionChanges,
+    backing,
+    backingPlay,
+    backingStop,
+    backingRescan,
     clearSolo,
     setSoloLevel,
     setSoloConfig,
@@ -322,6 +326,10 @@ export const App: React.FC = () => {
 
   if (!state || !selectedStrip) return loadingScreen;
 
+  /** Who may start/stop the backing tracks: the main PC, engineers/admins, devices allowed by the admin */
+  const canControlBacking =
+    isLocalhost || myDevice?.role === 'admin' || myDevice?.role === 'engineer' || myDevice?.canControlBacking === true;
+
   if (!isLocalhost && (myDevice?.role === 'monitor_bus' || myDevice?.role === 'monitor_all')) {
     return (
       <div className="h-[100dvh] w-full flex flex-col bg-[#080a10] text-slate-100 overflow-hidden relative">
@@ -352,7 +360,7 @@ export const App: React.FC = () => {
               Monitor
             </button>
             <StageView
-              show={show}
+              backing={backing}              canControlBacking={canControlBacking}              onBackingPlay={backingPlay}              onBackingStop={backingStop}              onBackingRescan={backingRescan}              show={show}
               isLocalhost={false}
               stageSync={stageSync}
               onSendStageSync={sendStageSync}
@@ -454,7 +462,7 @@ export const App: React.FC = () => {
 
       {activeTab === 'stage' && show && (
         <StageView
-          show={show}
+          backing={backing}          canControlBacking={canControlBacking}          onBackingPlay={backingPlay}          onBackingStop={backingStop}          onBackingRescan={backingRescan}          show={show}
           isLocalhost={isLocalhost}
           stageSync={stageSync}
           onSendStageSync={sendStageSync}

@@ -18,6 +18,8 @@ interface TeleprompterViewProps {
   activeSong: Song | null;
   isLeader?: boolean;
   followLeader?: boolean;
+  /** The backing tracks are playing this song: the lyrics follow their position (stageSync) */
+  followBacking?: boolean;
   stageSync?: StageLiveSync | null;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
   onRefreshShow: (next: ShowState) => void;
@@ -91,6 +93,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
   activeSong,
   isLeader = false,
   followLeader = false,
+  followBacking = false,
   stageSync = null,
   onSendStageSync,
   onRefreshShow,
@@ -158,8 +161,15 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
   }, [activeSong?.id]);
 
   // Follow Leader WebSocket synchronization (play/pause + millisecond clock lock)
+  // When the backing tracks stop, the lyrics stop too
+  const wasFollowingBacking = useRef(false);
   useEffect(() => {
-    if (!followLeader || isLeader || !stageSync) return;
+    if (wasFollowingBacking.current && !followBacking) setPlaying(false);
+    wasFollowingBacking.current = followBacking;
+  }, [followBacking]);
+
+  useEffect(() => {
+    if (!((followLeader && !isLeader) || followBacking) || !stageSync) return;
     if (stageSync.songId && activeSong && stageSync.songId !== activeSong.id) return;
     setPlaying(stageSync.playing);
     const networkDelta = stageSync.playing ? Math.max(0, (Date.now() - stageSync.updatedAt) / 1000) : 0;
@@ -169,7 +179,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       setElapsedSec(targetSec);
       if (targetSec === 0 && scrollRef.current) scrollRef.current.scrollTop = 0;
     }
-  }, [followLeader, isLeader, stageSync?.playing, stageSync?.elapsedSec, stageSync?.updatedAt, activeSong?.id]);
+  }, [followLeader, followBacking, isLeader, stageSync?.playing, stageSync?.elapsedSec, stageSync?.updatedAt, activeSong?.id]);
 
   // Keep screen awake on stage
   useEffect(() => {

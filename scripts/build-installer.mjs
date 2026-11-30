@@ -51,6 +51,12 @@ execSync('npm install --omit=dev --no-audit --no-fund --ignore-scripts --no-pack
   cwd: path.join(appDir, 'server'),
   stdio: 'inherit',
 });
+// Audio output for the backing tracks: install scripts are skipped above, so the native
+// part (prebuilt for Windows x64, already downloaded in the dev tree) is copied here
+const audifyBuild = rel('node_modules', 'audify', 'build', 'Release');
+if (!fs.existsSync(path.join(audifyBuild, 'audify.node'))) throw new Error('audify.node mancante: esegui npm install');
+fs.cpSync(audifyBuild, path.join(appDir, 'server', 'node_modules', 'audify', 'build', 'Release'), { recursive: true });
+
 const sharedDst = path.join(appDir, 'server', 'node_modules', '@aura18', 'shared');
 fs.mkdirSync(sharedDst, { recursive: true });
 fs.copyFileSync(rel('shared', 'package.json'), path.join(sharedDst, 'package.json'));

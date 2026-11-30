@@ -138,6 +138,11 @@ export class BackingService extends EventEmitter {
 
   /** Get the song ready (and the next one) so Play starts at once */
   public prepare(songId: string | null): void {
+    // A new song on stage: old warnings no longer apply
+    if (this.warnings.length && this.player?.getState().status !== 'playing') {
+      this.warnings = [];
+      this.emitState();
+    }
     if (!this.player || !songId) return;
     const stems = this.stemsFor(songId);
     if (stems.base || stems.click || stems.cue) this.player.prepare(songId, stems);

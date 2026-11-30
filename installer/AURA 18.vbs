@@ -3,7 +3,7 @@
 ' then opens the app in its own window. "/server-only" = start the server, open nothing.
 Option Explicit
 
-Dim sh, fso, Q, appDir, dataDir, recDir, nodeExe, serverJs, logFile, url, serverOnly, i, waited
+Dim sh, fso, Q, appDir, dataDir, recDir, basiDir, nodeExe, serverJs, logFile, url, serverOnly, i, waited
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 Q = Chr(34)
@@ -11,6 +11,7 @@ Q = Chr(34)
 appDir = fso.GetParentFolderName(WScript.ScriptFullName)
 dataDir = sh.ExpandEnvironmentStrings("%APPDATA%") & "\AURA 18\data"
 recDir = sh.SpecialFolders("MyDocuments") & "\AURA 18\Registrazioni"
+basiDir = sh.SpecialFolders("MyDocuments") & "\AURA 18\Basi"
 nodeExe = appDir & "\node\node.exe"
 serverJs = appDir & "\app\server\dist\index.js"
 logFile = dataDir & "\server.log"
@@ -23,6 +24,7 @@ Next
 
 EnsureFolder dataDir
 EnsureFolder recDir
+EnsureFolder basiDir
 
 If Not IsUp() Then
   Dim env
@@ -30,6 +32,7 @@ If Not IsUp() Then
   ' Data lives in the user folder: Program Files is read-only and updates must not touch it
   env("AURA18_DATA_DIR") = dataDir
   env("AURA18_RECORDINGS_DIR") = recDir
+  env("AURA18_BACKING_DIR") = basiDir
   env("PORT") = "3018"
   env("NODE_ENV") = "production"
   sh.CurrentDirectory = appDir & "\app\server"

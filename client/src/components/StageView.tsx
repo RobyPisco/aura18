@@ -29,6 +29,7 @@ import {
 import { MetronomeTimerPanel } from './MetronomeTimerPanel';
 import { MusicStandView } from './MusicStandView';
 import { SetlistPanel, formatDuration } from './SetlistPanel';
+import { BackingBar, type BackingView } from './BackingBar';
 import { TeleprompterView } from './TeleprompterView';
 
 type StageSubTab = 'setlist' | 'stand' | 'prompter' | 'metronome';
@@ -44,6 +45,12 @@ const QUICK_STAGE_CUES: Array<{ label: string; color: 'amber' | 'cyan' | 'emeral
 
 interface StageViewProps {
   show: ShowState;
+  /** Backing tracks (null until the server answers) */
+  backing?: BackingView | null;
+  canControlBacking?: boolean;
+  onBackingPlay?: (songId?: string, force?: boolean) => void;
+  onBackingStop?: () => void;
+  onBackingRescan?: () => void;
   isLocalhost?: boolean;
   stageSync?: StageLiveSync | null;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
@@ -53,6 +60,11 @@ interface StageViewProps {
 
 export const StageView: React.FC<StageViewProps> = ({
   show,
+  backing = null,
+  canControlBacking = false,
+  onBackingPlay,
+  onBackingStop,
+  onBackingRescan,
   isLocalhost = false,
   stageSync = null,
   onSendStageSync,
@@ -97,6 +109,8 @@ export const StageView: React.FC<StageViewProps> = ({
     .filter((s): s is Song => Boolean(s));
 
   const activeSong = show.songs.find((s) => s.id === show.activeSongId) ?? setlistSongs[0] ?? null;
+  /** Lyrics and stand follow the backing tracks while they play the song on screen */
+  const backingFollows = Boolean(backing && backing.status === 'playing' && backing.songId === activeSong?.id);
   const activeIdx = activeSong ? setlistSongs.findIndex((s) => s.id === activeSong.id) : -1;
   const prevSong = activeIdx > 0 ? setlistSongs[activeIdx - 1] : null;
   const nextSong = activeIdx >= 0 && activeIdx < setlistSongs.length - 1 ? setlistSongs[activeIdx + 1] : null;
@@ -352,6 +366,18 @@ export const StageView: React.FC<StageViewProps> = ({
         </div>
       </div>
 
+      {backing && onBackingPlay && onBackingStop && onBackingRescan && (
+        <BackingBar
+          backing={backing}
+          activeSong={activeSong}
+          titleOf={(id) => show.songs.find((s) => s.id === id)?.title ?? ''}
+          canControl={canControlBacking}
+          onPlay={onBackingPlay}
+          onStop={onBackingStop}
+          onRescan={onBackingRescan}
+        />
+      )}
+
       {/* Sub-tab views */}
       {subTab === 'stand' && activeSong && (
         <MusicStandView
@@ -365,6 +391,7 @@ export const StageView: React.FC<StageViewProps> = ({
           followLeader={followLeader}
           bpmFlash={bpmFlash || Boolean(followLeader && stageSync?.bpmFlash)}
           stageSync={stageSync}
+          backingRatio={backingFollows && backing!.durationSec > 0 ? backing!.positionSec / backing!.durationSec : null}
           onSendStageSync={onSendStageSync}
           onActivateSong={activateSong}
           onRefreshShow={onRefreshShow}
@@ -376,6 +403,7 @@ export const StageView: React.FC<StageViewProps> = ({
           activeSong={activeSong}
           isLeader={isLeader}
           followLeader={followLeader}
+          followBacking={backingFollows}
           stageSync={stageSync}
           onSendStageSync={onSendStageSync}
           onRefreshShow={onRefreshShow}
@@ -484,6 +512,28 @@ export const StageView: React.FC<StageViewProps> = ({
                     />
                     <span>serve al gobbo e al totale della scaletta</span>
                   </label>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                    <span>
+                      Basi:{' '}
+                      {(['base', 'click', 'cue'] as const).map((r) => {
+                        const ok = editingSong.id ? backing?.library[editingSong.id]?.[r] : false;
+                        return (
+                          <span key={r} className={`ml-1 px-1.5 py-0.5 rounded ${ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-slate-500'}`}>
+                            {ok ? '✓' : '–'} {r}
+                          </span>
+                        );
+                      })}
+                    </span>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editingSong.continueToNext)}
+                        onChange={(e) => setEditingSong({ ...editingSong, continueToNext: e.target.checked })}
+                        className="w-4 h-4 accent-cyan-400"
+                      />
+                      Alla fine continua col brano successivo (medley)
+                    </label>
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
                     <input
                       value={editingSong.startNote ?? ''}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  BackingState,
   BandDevice,
   ChannelStripState,
   ClientWsMessage,
@@ -102,6 +103,8 @@ export function useMixerStore() {
   const [monitorConfig, setMonitorConfig] = useState<MonitorConfigState | null>(null);
   /** Values AURA changed since the reference point ("Ripristina tutto") */
   const [sessionChanges, setSessionChanges] = useState(0);
+  /** Backing tracks; receivedAt = local time of the update (device clocks differ from the server's) */
+  const [backing, setBacking] = useState<(BackingState & { receivedAt: number }) | null>(null);
   const [myDevice, setMyDevice] = useState<BandDevice | null>(null);
   const [isLocalhost, setIsLocalhost] = useState<boolean>(true);
   const [requirePin, setRequirePin] = useState<boolean>(true);
@@ -197,6 +200,8 @@ export function useMixerStore() {
             setRecordingSessions(msg.sessions);
           } else if (msg.type === 'monitor_config_updated') {
             setMonitorConfig(msg.config);
+          } else if (msg.type === 'backing_state') {
+            setBacking({ ...msg.state, receivedAt: Date.now() });
           } else if (msg.type === 'undo_status') {
             setUndoCount(msg.count);
             setUndoLabel(msg.label);
@@ -307,6 +312,9 @@ export function useMixerStore() {
   const undo = useCallback(() => send({ type: 'undo' }), [send]);
   const resetAll = useCallback(() => send({ type: 'reset_all' }), [send]);
   const keepChanges = useCallback(() => send({ type: 'keep_changes' }), [send]);
+  const backingPlay = useCallback((songId?: string, force?: boolean) => send({ type: 'backing_play', songId, force }), [send]);
+  const backingStop = useCallback(() => send({ type: 'backing_stop' }), [send]);
+  const backingRescan = useCallback(() => send({ type: 'backing_rescan' }), [send]);
 
   const clearSolo = useCallback(() => send({ type: 'clear_solo' }), [send]);
   const setSoloLevel = useCallback((level: number) => send({ type: 'set_solo_level', level }), [send]);
@@ -457,6 +465,10 @@ export function useMixerStore() {
     resetAll,
     keepChanges,
     sessionChanges,
+    backing,
+    backingPlay,
+    backingStop,
+    backingRescan,
     clearSolo,
     setSoloLevel,
     setSoloConfig,

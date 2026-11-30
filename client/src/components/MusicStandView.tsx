@@ -70,6 +70,8 @@ interface MusicStandViewProps {
   followLeader?: boolean;
   bpmFlash?: boolean;
   stageSync?: StageLiveSync | null;
+  /** While the backing tracks play this song: how far through it we are (0..1) */
+  backingRatio?: number | null;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
   onActivateSong: (song: Song) => void;
   onRefreshShow: (next: ShowState) => void;
@@ -85,6 +87,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
   followLeader = false,
   bpmFlash = false,
   stageSync = null,
+  backingRatio = null,
   onSendStageSync,
   onActivateSong,
   onRefreshShow,
@@ -163,6 +166,15 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
       el.scrollTo({ top: targetTop, behavior: 'smooth' });
     }
   }, [followLeader, isLeader, stageSync?.scrollRatio, stageSync?.updatedAt, activeSong.id]);
+
+  // Follow the backing tracks: the page scrolls along with the song
+  useEffect(() => {
+    if (backingRatio === null) return;
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const targetTop = Math.max(0, Math.min(1, backingRatio)) * Math.max(0, el.scrollHeight - el.clientHeight);
+    if (Math.abs(el.scrollTop - targetTop) > 4) el.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, [backingRatio]);
 
   // Apply role default transposition when switching role
   useEffect(() => {
