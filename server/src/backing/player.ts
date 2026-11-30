@@ -16,14 +16,7 @@ export interface AudioSink {
   stop(): void;
 }
 
-/** Spoken announcements already turned into audio, placed on the click + cue side */
-export interface VoiceClips {
-  /** Changes when any announcement changes (part of the cache key) */
-  key: string;
-  clips: { atSec: number; samples: Float32Array }[];
-}
-
-/** Announcement level when the song has no click to match: -12 dBFS peak */
+/** In-ear voice level when no song with a click is loaded: -12 dBFS peak */
 const VOICE_FALLBACK_PEAK = Math.pow(10, -12 / 20);
 
 function peak(a: Float32Array | null): number {
@@ -50,6 +43,8 @@ interface Loaded {
   pcm: Float32Array;
   frames: number;
   stems: PlayerState['stems'];
+  /** Loudest click/cue sample: the in-ear voice is matched to it */
+  clickPeak: number;
 }
 
 /**
@@ -62,6 +57,11 @@ export class BackingPlayer extends EventEmitter {
   private current: Loaded | null = null;
   private framePos = 0;
   private playedFrames = 0;
+  /** In-ear voice waiting to be heard, one message after the other (left side only) */
+  private voiceQueue: Float32Array[] = [];
+  private voicePos = 0;
+  /** The sound card is open only for the voice (no song playing) */
+  private voiceOnly = false;
   private state: PlayerState = {
     status: 'idle',
     songId: null,
@@ -102,8 +102,8 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Decode and mix a song's stems (cached; a re-exported file is picked up automatically) */
-  public load(songId: string, stems: SongStems, voice?: VoiceClips): Loaded {
-    const key = `${this.cacheKey(songId, stems)}|${voice?.key ?? ''}`;
+  public load(songId: string, stems: SongStems): Loaded {
+    const key = this.cacheKey(songId, stems);
     const hit = this.cache.get(songId);
     if (hit && hit.key === key) return hit;
     const read = (f?: string) => (f ? resample(decodeWav(fs.readFileSync(f)), OUTPUT_RATE) : null);
@@ -118,22 +118,7 @@ export class BackingPlayer extends EventEmitter {
       pcm[i * 2] = l > 1 ? 1 : l < -1 ? -1 : l;
       pcm[i * 2 + 1] = base?.[i] ?? 0;
     }
-    if (voice?.clips.length) {
-      // Announcements as loud as the click (never louder), so they never surprise the ears
-      const target = peak(click) || peak(cue) || VOICE_FALLBACK_PEAK;
-      for (const clip of voice.clips) {
-        const p = peak(clip.samples);
-        if (!p) continue;
-        const gain = target / p;
-        const start = Math.round(clip.atSec * OUTPUT_RATE);
-        for (let i = 0; i < clip.samples.length && start + i < frames; i++) {
-          if (start + i < 0) continue;
-          const v = pcm[(start + i) * 2] + clip.samples[i] * gain;
-          pcm[(start + i) * 2] = v > 1 ? 1 : v < -1 ? -1 : v;
-        }
-      }
-    }
-    const loaded: Loaded = { key, pcm, frames, stems: { base: !!base, click: !!click, cue: !!cue } };
+    const loaded: Loaded = { key, pcm, frames, stems: { base: !!base, click: !!click, cue: !!cue }, clickPeak: peak(click) || peak(cue) };
     this.cache.set(songId, loaded);
     // Keep memory bounded: current + next song are enough
     while (this.cache.size > 3) this.cache.delete(this.cache.keys().next().value!);
@@ -141,10 +126,10 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Prepare a song so Play is immediate (decoding a 4-minute song takes ~1 s) */
-  public prepare(songId: string, stems: SongStems, voice?: VoiceClips): void {
+  public prepare(songId: string, stems: SongStems): void {
     if (this.state.status === 'playing') {
       try {
-        this.load(songId, stems, voice); // preload the next one silently
+        this.load(songId, stems); // preload the next one silently
       } catch {
         // reported when it is actually played
       }
@@ -152,7 +137,7 @@ export class BackingPlayer extends EventEmitter {
     }
     this.set({ status: 'loading', songId, message: null });
     try {
-      const l = this.load(songId, stems, voice);
+      const l = this.load(songId, stems);
       this.current = l;
       this.framePos = 0;
       this.playedFrames = 0;
@@ -163,14 +148,14 @@ export class BackingPlayer extends EventEmitter {
     }
   }
 
-  public play(songId: string, stems: SongStems, voice?: VoiceClips): boolean {
+  public play(songId: string, stems: SongStems): boolean {
     if (!this.sink.isAvailable()) {
       this.set({ status: 'error', songId, message: 'La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.' });
       return false;
     }
     this.stop();
     try {
-      this.current = this.load(songId, stems, voice);
+      this.current = this.load(songId, stems);
     } catch (e) {
       this.set({ status: 'error', songId, message: (e as Error).message });
       return false;
@@ -186,6 +171,7 @@ export class BackingPlayer extends EventEmitter {
         const end = Math.min(cur.frames, this.framePos + FRAME);
         chunk.set(cur.pcm.subarray(this.framePos * 2, end * 2));
         this.framePos = end;
+        this.mixVoice(chunk);
         return chunk;
       },
       () => {
@@ -201,7 +187,54 @@ export class BackingPlayer extends EventEmitter {
     return true;
   }
 
+  /**
+   * Say something in the in-ears (left side = mixer channel 5 only), as loud as the click of the
+   * loaded song, never louder. Over the song if one is playing, otherwise on its own.
+   */
+  public say(samples: Float32Array): boolean {
+    const target = this.current?.clickPeak || VOICE_FALLBACK_PEAK;
+    const p = peak(samples);
+    if (!p) return false;
+    if (this.state.status !== 'playing' && !this.voiceOnly && !this.sink.isAvailable()) return false;
+    const scaled = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) scaled[i] = (samples[i] * target) / p;
+    this.voiceQueue.push(scaled);
+    if (this.state.status === 'playing' || this.voiceOnly) return true;
+    this.voiceOnly = true;
+    this.sink.start(
+      () => {
+        if (!this.voiceQueue.length) return null;
+        const chunk = new Float32Array(FRAME * 2);
+        this.mixVoice(chunk);
+        return chunk;
+      },
+      () => {},
+      () => {
+        this.voiceOnly = false;
+      },
+    );
+    return true;
+  }
+
+  private mixVoice(chunk: Float32Array): void {
+    for (let f = 0; f < FRAME && this.voiceQueue.length; f++) {
+      const v = chunk[f * 2] + this.voiceQueue[0][this.voicePos++];
+      chunk[f * 2] = v > 1 ? 1 : v < -1 ? -1 : v;
+      if (this.voicePos >= this.voiceQueue[0].length) {
+        this.voiceQueue.shift();
+        this.voicePos = 0;
+      }
+    }
+  }
+
+  /** Stop: song and voice, at once */
   public stop(): void {
+    this.voiceQueue = [];
+    this.voicePos = 0;
+    if (this.voiceOnly) {
+      this.voiceOnly = false;
+      this.sink.stop();
+    }
     if (this.state.status === 'playing') {
       this.sink.stop();
       this.framePos = 0;

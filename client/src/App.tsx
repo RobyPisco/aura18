@@ -157,6 +157,8 @@ export const App: React.FC = () => {
     backingPlay,
     backingStop,
     backingRescan,
+    backingRepeat,
+    backingSettings,
     clearSolo,
     setSoloLevel,
     setSoloConfig,

@@ -120,6 +120,7 @@ const backing = new BackingService({
     return new RtAudioSink();
   },
   speech: process.platform === 'win32' ? new WindowsSpeech(dataFile('tts')) : null,
+  settingsFile: dataFile('backing-settings.json'),
 });
 void backing.init();
 
@@ -924,6 +925,12 @@ wss.on('connection', (ws, req) => {
         case 'backing_rescan':
           backing.rescan();
           break;
+        case 'backing_repeat_announcement':
+          backing.repeatAnnouncement();
+          break;
+        case 'backing_settings':
+          backing.setAnnounceNext(msg.announceNext === true);
+          break;
         case 'save_monitor_template':
           if (monitorStore.saveTemplate(msg.template)) {
             broadcast({ type: 'monitor_config_updated', config: monitorStore.getState() });
@@ -1062,6 +1069,11 @@ wss.on('connection', (ws, req) => {
             durationMs: 4200,
           };
           broadcast({ type: 'stage_cue_fired', cue });
+          // "Avviso Band" also spoken in the in-ears (mixer channel 5)
+          if (msg.speak) {
+            const said = cue.text.toLocaleLowerCase('it-IT');
+            void backing.announce(said.charAt(0).toLocaleUpperCase('it-IT') + said.slice(1));
+          }
           break;
         }
       }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { BackingState, Song } from '@aura18/shared';
-import { AlertTriangle, FolderOpen, Play, RefreshCw, Square } from 'lucide-react';
+import { AlertTriangle, FolderOpen, Megaphone, Play, RefreshCw, Square } from 'lucide-react';
 import { formatDuration } from './SetlistPanel';
 
 export type BackingView = BackingState & { receivedAt: number };
@@ -24,13 +24,16 @@ interface BackingBarProps {
   onPlay: (songId?: string, force?: boolean) => void;
   onStop: () => void;
   onRescan: () => void;
+  /** Say the last in-ear announcement again */
+  onRepeat?: () => void;
+  onSettings?: (announceNext: boolean) => void;
 }
 
 /**
  * Backing tracks transport for the stage: hold Play for a second to start (no accidental
  * starts), Stop is immediate. Shows progress, missing files and the safety warnings.
  */
-export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, titleOf, canControl, onPlay, onStop, onRescan }) => {
+export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, titleOf, canControl, onPlay, onStop, onRescan, onRepeat, onSettings }) => {
   const [now, setNow] = useState(() => Date.now());
   const [hold, setHold] = useState(0); // 0..1 while holding Play
   const holdStart = useRef<number | null>(null);
@@ -136,6 +139,18 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
           </div>
         </div>
 
+        {canControl && onRepeat && backing.lastAnnouncement && (
+          <button
+            type="button"
+            onClick={onRepeat}
+            aria-label={`Ripeti in cuffia: ${backing.lastAnnouncement}`}
+            title={`Ripeti in cuffia: “${backing.lastAnnouncement}”`}
+            className="h-10 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Megaphone className="w-4 h-4" /> <span className="hidden sm:inline">Ripeti</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setShowFolder((v) => !v)}
@@ -179,6 +194,18 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
           <span className="text-slate-400">
             Nomi dei file: “Titolo - base.wav”, “Titolo - click.wav”, “Titolo - cue.wav”. Brani con basi: {Object.keys(backing.library).length}.
           </span>
+          {canControl && onSettings && (
+            <label className="flex items-center gap-2 cursor-pointer text-slate-200">
+              <input
+                type="checkbox"
+                checked={backing.announceNext}
+                onChange={(e) => onSettings(e.target.checked)}
+                className="w-4 h-4 accent-amber-400"
+              />
+              A fine brano annuncia in cuffia il prossimo (titolo, tonalità, chi attacca)
+            </label>
+          )}
+          {backing.lastAnnouncement && <span className="text-slate-400">Ultimo annuncio: “{backing.lastAnnouncement}”</span>}
           {backing.unmatched.length > 0 && (
             <span className="text-amber-200">
               File che non corrispondono a nessun brano (controlla il titolo): {backing.unmatched.join(', ')}

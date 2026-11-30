@@ -399,8 +399,8 @@ export interface Song {
   midiCues?: SongMidiCue[];
   /** Sync XR18 Delay FX time to this song's BPM */
   syncDelayBpm?: boolean;
-  /** Spoken announcements mixed with click + cue (mixer channel 5: in-ears only) */
-  announcements?: BackingAnnouncement[];
+  /** Extra words the in-ear voice says before this song (after title, key and who starts) */
+  introAnnouncement?: string;
   /** Backing tracks: when this song ends, the next one in the setlist starts by itself (medley) */
   continueToNext?: boolean;
 }
@@ -551,13 +551,6 @@ export interface SamplerState {
   masterVolume: number;
 }
 
-/** Spoken announcement in the in-ears while the backing tracks play (e.g. "Ritornello") */
-export interface BackingAnnouncement {
-  id: string;
-  /** Seconds from the start of the backing track */
-  timeSec: number;
-  text: string;
-}
 export interface AiChangeProposal {
   stripId: string;
   stripName: string;
@@ -705,6 +698,10 @@ export interface BackingState {
   /** WAV files whose title matches no song */
   unmatched: string[];
   folder: string;
+  /** Last thing the in-ear voice said (for 'Ripeti') */
+  lastAnnouncement: string | null;
+  /** The next song is announced in the in-ears when a song ends */
+  announceNext: boolean;
 }
 
 /** Parts of a profile that can be restored independently */
@@ -799,7 +796,7 @@ export type ClientWsMessage =
   | { type: 'hw_snap_load'; slot: number }
   | { type: 'hw_snap_save'; slot: number; name: string }
   | { type: 'stage_sync'; patch: Partial<StageLiveSync> }
-  | { type: 'stage_cue'; text: string; color?: 'amber' | 'cyan' | 'emerald' | 'rose' }
+  | { type: 'stage_cue'; text: string; color?: 'amber' | 'cyan' | 'emerald' | 'rose'; /** also say it in the in-ears */ speak?: boolean }
   /** Real Solo inside one Monitor Bus (stripId null = release) */
   | { type: 'monitor_solo'; busIndex: number; stripId: string | null }
   /** Set the send tap of every input channel feeding one Monitor Bus */
@@ -818,7 +815,11 @@ export type ClientWsMessage =
   /** Backing tracks: play a song (default: the active one). orce = play despite warnings */
   | { type: 'backing_play'; songId?: string; force?: boolean }
   | { type: 'backing_stop' }
-  | { type: 'backing_rescan' };
+  | { type: 'backing_rescan' }
+  /** Say the last in-ear announcement again */
+  | { type: 'backing_repeat_announcement' }
+  /** At the end of a song, announce the next one in the in-ears */
+  | { type: 'backing_settings'; announceNext: boolean };
 
 /** Server -> Client WebSocket messages */
 export type ServerWsMessage =

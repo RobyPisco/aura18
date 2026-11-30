@@ -315,6 +315,8 @@ export function useMixerStore() {
   const backingPlay = useCallback((songId?: string, force?: boolean) => send({ type: 'backing_play', songId, force }), [send]);
   const backingStop = useCallback(() => send({ type: 'backing_stop' }), [send]);
   const backingRescan = useCallback(() => send({ type: 'backing_rescan' }), [send]);
+  const backingRepeat = useCallback(() => send({ type: 'backing_repeat_announcement' }), [send]);
+  const backingSettings = useCallback((announceNext: boolean) => send({ type: 'backing_settings', announceNext }), [send]);
 
   const clearSolo = useCallback(() => send({ type: 'clear_solo' }), [send]);
   const setSoloLevel = useCallback((level: number) => send({ type: 'set_solo_level', level }), [send]);
@@ -347,7 +349,7 @@ export function useMixerStore() {
     [send],
   );
   const sendStageCue = useCallback(
-    (text: string, color?: 'amber' | 'cyan' | 'emerald' | 'rose') => send({ type: 'stage_cue', text, color }),
+    (text: string, color?: 'amber' | 'cyan' | 'emerald' | 'rose', speak?: boolean) => send({ type: 'stage_cue', text, color, speak }),
     [send],
   );
   const setMonitorSolo = useCallback(
@@ -469,6 +471,8 @@ export function useMixerStore() {
     backingPlay,
     backingStop,
     backingRescan,
+    backingRepeat,
+    backingSettings,
     clearSolo,
     setSoloLevel,
     setSoloConfig,

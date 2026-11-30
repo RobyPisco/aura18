@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   convertUltimateGuitarToChordPro,
+  nextSongText,
   type SamplerBank,
   type ShowState,
   type SnapshotSummary,
@@ -30,7 +31,6 @@ import { MetronomeTimerPanel } from './MetronomeTimerPanel';
 import { MusicStandView } from './MusicStandView';
 import { SetlistPanel, formatDuration } from './SetlistPanel';
 import { BackingBar, type BackingView } from './BackingBar';
-import { AnnouncementsEditor } from './AnnouncementsEditor';
 import { TeleprompterView } from './TeleprompterView';
 
 type StageSubTab = 'setlist' | 'stand' | 'prompter' | 'metronome';
@@ -55,7 +55,9 @@ interface StageViewProps {
   isLocalhost?: boolean;
   stageSync?: StageLiveSync | null;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
-  onSendStageCue?: (text: string, color?: 'amber' | 'cyan' | 'emerald' | 'rose') => void;
+  onSendStageCue?: (text: string, color?: 'amber' | 'cyan' | 'emerald' | 'rose', speak?: boolean) => void;
+  onBackingRepeat?: () => void;
+  onBackingSettings?: (announceNext: boolean) => void;
   onRefreshShow: (next: ShowState) => void;
 }
 
@@ -66,6 +68,8 @@ export const StageView: React.FC<StageViewProps> = ({
   onBackingPlay,
   onBackingStop,
   onBackingRescan,
+  onBackingRepeat,
+  onBackingSettings,
   isLocalhost = false,
   stageSync = null,
   onSendStageSync,
@@ -87,6 +91,12 @@ export const StageView: React.FC<StageViewProps> = ({
   const [followLeader, setFollowLeader] = useState<boolean>(!isLocalhost);
   const [bpmFlash, setBpmFlash] = useState<boolean>(false);
   const [cueMenuOpen, setCueMenuOpen] = useState<boolean>(false);
+  /** "Avviso Band" also spoken in the in-ears (remembered on this device) */
+  const [cueSpeak, setCueSpeakState] = useState<boolean>(() => localStorage.getItem('aura18.cueSpeak') !== '0');
+  const setCueSpeak = (v: boolean) => {
+    setCueSpeakState(v);
+    localStorage.setItem('aura18.cueSpeak', v ? '1' : '0');
+  };
   const [customCueText, setCustomCueText] = useState<string>('');
   /** PDF chosen for a song not saved yet: uploaded right after the first save */
   const [pendingPdf, setPendingPdf] = useState<File | null>(null);
@@ -317,16 +327,18 @@ export const StageView: React.FC<StageViewProps> = ({
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setCueMenuOpen(false)} />
                   <div className="absolute right-0 top-9 z-50 w-72 rounded-2xl bg-[#111728] border border-white/15 shadow-2xl p-3 flex flex-col gap-2">
-                    <div className="text-xs font-bold text-white">
-                      Messaggio Silenzioso a tutti i Leggii
-                    </div>
+                    <div className="text-xs font-bold text-white">Messaggio a tutti gli schermi della band</div>
+                    <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+                      <input type="checkbox" checked={cueSpeak} onChange={(e) => setCueSpeak(e.target.checked)} className="w-4 h-4 accent-amber-400" />
+                      Dillo anche in cuffia (canale 5)
+                    </label>
                     <div className="grid grid-cols-1 gap-1.5">
                       {QUICK_STAGE_CUES.map((c) => (
                         <button
                           key={c.label}
                           type="button"
                           onClick={() => {
-                            onSendStageCue(c.label, c.color);
+                            onSendStageCue(c.label, c.color, cueSpeak);
                             setCueMenuOpen(false);
                           }}
                           className="px-3 py-1.5 rounded-xl bg-[#090d16] hover:bg-white/10 border border-white/10 text-left text-xs font-extrabold text-amber-200 cursor-pointer"
@@ -339,7 +351,7 @@ export const StageView: React.FC<StageViewProps> = ({
                       onSubmit={(e) => {
                         e.preventDefault();
                         if (!customCueText.trim()) return;
-                        onSendStageCue(customCueText.trim().toUpperCase(), 'cyan');
+                        onSendStageCue(customCueText.trim().toUpperCase(), 'cyan', cueSpeak);
                         setCustomCueText('');
                         setCueMenuOpen(false);
                       }}
@@ -376,6 +388,8 @@ export const StageView: React.FC<StageViewProps> = ({
           onPlay={onBackingPlay}
           onStop={onBackingStop}
           onRescan={onBackingRescan}
+          onRepeat={onBackingRepeat}
+          onSettings={onBackingSettings}
         />
       )}
 
@@ -535,10 +549,19 @@ export const StageView: React.FC<StageViewProps> = ({
                       Alla fine continua col brano successivo (medley)
                     </label>
                   </div>
-                  <AnnouncementsEditor
-                    value={editingSong.announcements ?? []}
-                    onChange={(announcements) => setEditingSong({ ...editingSong, announcements })}
-                  />
+                  <label className="flex flex-col gap-1 text-[11px] text-slate-400">
+                    In cuffia prima di questo brano si dirà anche (facoltativo)
+                    <input
+                      value={editingSong.introAnnouncement ?? ''}
+                      onChange={(e) => setEditingSong({ ...editingSong, introAnnouncement: e.target.value })}
+                      placeholder="es. Finale allungato, chiudiamo sul cenno"
+                      maxLength={200}
+                      className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
+                    />
+                    <span className="text-slate-500">
+                      La voce dirà: “{nextSongText({ title: editingSong.title || 'Titolo', key: editingSong.key ?? '', whoStarts: editingSong.whoStarts, introAnnouncement: editingSong.introAnnouncement } as Song)}”
+                    </span>
+                  </label>
                   <div className="grid grid-cols-3 gap-2">
                     <input
                       value={editingSong.startNote ?? ''}

@@ -199,7 +199,13 @@ export class DeviceStore {
     if (msg.type === 'stage_cue') return true;
 
     // The singer's phone (or any device allowed) may start/stop the backing tracks
-    if (msg.type === 'backing_play' || msg.type === 'backing_stop' || msg.type === 'backing_rescan') {
+    if (
+      msg.type === 'backing_play' ||
+      msg.type === 'backing_stop' ||
+      msg.type === 'backing_rescan' ||
+      msg.type === 'backing_repeat_announcement' ||
+      msg.type === 'backing_settings'
+    ) {
       return device.canControlBacking === true;
     }
 

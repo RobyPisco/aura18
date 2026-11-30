@@ -200,6 +200,7 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
   };
   const sink = fakeSink();
   const mixer = { usb: true, lr: 0 };
+  const spoken: string[] = [];
   const svc = new BackingService({
     dir,
     getShow: () => show as never,
@@ -209,6 +210,8 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
     },
     mixer: { isLive: () => true, usbReturn: () => mixer.usb, mainLr: async () => mixer.lr },
     createSink: async () => sink,
+    speech: { render: async (t: string) => (spoken.push(t), new Float32Array([0.5])) },
+    announceDelayMs: 5,
   });
   await svc.init();
   assert.deepEqual(svc.getState().library.a, { base: true, click: true, cue: true });
@@ -246,43 +249,65 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(svc.getState().status, 'ready');
   assert.equal(show.activeSongId, 'c');
+  // ...and the band hears what comes next (not after the medley step)
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual(spoken, ['Prossimo: Tre.']);
+  assert.equal(svc.getState().lastAnnouncement, 'Prossimo: Tre.');
+  svc.repeatAnnouncement();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(spoken.length, 2, 'Ripeti');
+  // Switched off: nothing said
+  svc.setAnnounceNext(false);
+  assert.equal(svc.getState().announceNext, false);
   svc.dispose();
 });
 
-test('Announcements: mixed on the click side only, as loud as the click, never louder', async () => {
-  const { BackingPlayer, OUTPUT_RATE } = await import('./backing/player.js');
+test('In-ear voice: channel 5 only, as loud as the click, over the song or on its own; Stop silences it', async () => {
+  const { BackingPlayer, OUTPUT_RATE, FRAME } = await import('./backing/player.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-voice-'));
-  const n = OUTPUT_RATE; // 1 s
+  const n = OUTPUT_RATE / 10;
   const click = new Array(n).fill(0);
-  click[100] = 0.2; // click peak 0.2
+  click[5] = 0.2; // click peak 0.2
   const f = (name: string, s: number[]) => {
     const p = path.join(dir, name);
     fs.writeFileSync(p, makeWav([s], OUTPUT_RATE, 32, 3));
     return p;
   };
-  const stems = { base: f('b.wav', new Array(n).fill(0)), click: f('c.wav', click) };
-  const voice = { key: 'v1', clips: [{ atSec: 0.5, samples: new Float32Array([0.9, -0.45]) }] };
-  const p = new BackingPlayer(fakeSink());
-  const l = p.load('s', stems, voice);
-  const at = Math.round(0.5 * OUTPUT_RATE);
-  assert.ok(Math.abs(l.pcm[at * 2] - 0.2) < 1e-6, 'voice peak = click peak');
-  assert.ok(Math.abs(l.pcm[(at + 1) * 2] + 0.1) < 1e-6);
-  assert.equal(l.pcm[at * 2 + 1], 0, 'nothing on the backing side (PA)');
-  assert.notEqual(p.load('s', stems, { ...voice, key: 'v2' }), l, 'changed announcements: re-mixed');
+  const stems = { base: f('b.wav', new Array(n).fill(0.1)), click: f('c.wav', click) };
+  const sink = fakeSink();
+  const p = new BackingPlayer(sink);
+
+  // Nothing loaded, nothing playing: the voice opens the sound card on its own at -12 dBFS
+  assert.equal(p.say(new Float32Array([0.5, -0.25])), true);
+  sink.tick(1);
+  const solo = sink.played.at(-1)!;
+  assert.ok(Math.abs(solo[0] - Math.pow(10, -12 / 20)) < 1e-6 && solo[1] === 0, 'left only, -12 dBFS');
+  assert.equal(sink.tick(), false, 'voice over: the card closes');
+
+  // Song loaded: matched to its click, mixed over the song, never on the PA side
+  p.prepare('s', stems);
+  assert.equal(p.play('s', stems), true);
+  p.say(new Float32Array([0.9]));
+  sink.tick(1);
+  const over = sink.played.at(-1)!;
+  assert.ok(Math.abs(over[0] - 0.2) < 1e-6, 'voice = click peak (first sample has no click)');
+  assert.ok(Math.abs(over[1] - 0.1) < 1e-6, 'PA side = backing only');
+  assert.equal(over.length, FRAME * 2);
+
+  // Stop silences song and voice at once
+  p.say(new Float32Array(OUTPUT_RATE).fill(0.5));
+  p.stop();
+  assert.equal(sink.tick(), false);
 });
 
-test('Announcements are validated and sorted when a song is saved', async () => {
-  const { sanitizeAnnouncements } = await import('./setlistStore.js');
-  const out = sanitizeAnnouncements([
-    { id: 'b', timeSec: 72, text: ' Ritornello ' },
-    { id: 'a', timeSec: 2, text: 'Intro' },
-    { id: 'x', timeSec: -1, text: 'no' },
-    { id: 'y', timeSec: 10, text: '   ' },
-    'spazzatura',
-  ]);
-  assert.deepEqual(out, [
-    { id: 'a', timeSec: 2, text: 'Intro' },
-    { id: 'b', timeSec: 72, text: 'Ritornello' },
-  ]);
-  assert.deepEqual(sanitizeAnnouncements('no'), []);
+test('Next song announcement text, in Italian', async () => {
+  const { nextSongText, spokenKey } = await import('./backing/service.js');
+  assert.equal(spokenKey('F#m'), 'Fa diesis minore');
+  assert.equal(spokenKey('Bb'), 'Si bemolle maggiore');
+  assert.equal(spokenKey('boh'), null);
+  assert.equal(
+    nextSongText({ title: 'Hotel California', key: 'Bm', whoStarts: 'chitarra', introAnnouncement: 'Finale lungo.' } as never),
+    'Prossimo: Hotel California, Si minore, attacca chitarra. Finale lungo.',
+  );
+  assert.equal(nextSongText({ title: 'Uno', key: '' } as never), 'Prossimo: Uno.');
 });

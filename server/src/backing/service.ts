@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
-import type { BackingState, ShowState, Song } from '@aura18/shared';
-import { BackingPlayer, type AudioSink, type VoiceClips } from './player.js';
+import { nextSongText, type BackingState, type ShowState, type Song } from '@aura18/shared';
+
+export { nextSongText, spokenKey } from '@aura18/shared';
+import { BackingPlayer, type AudioSink } from './player.js';
 import type { SpeechEngine } from './tts.js';
 import { scanBackingDir, type BackingScan, type SongStems } from './library.js';
 
@@ -23,8 +25,12 @@ export interface BackingDeps {
   };
   /** Created lazily: the native audio component may be missing on some computers */
   createSink(): Promise<AudioSink | null>;
-  /** Voice for the spoken announcements (none: announcements are skipped) */
+  /** Voice for the in-ear announcements (none: announcements are skipped) */
   speech?: SpeechEngine | null;
+  /** Where the backing settings are kept (none: not saved, e.g. in tests) */
+  settingsFile?: string;
+  /** Pause between the end of a song and the announcement of the next one */
+  announceDelayMs?: number;
 }
 
 /**
@@ -38,12 +44,23 @@ export class BackingService extends EventEmitter {
   private ticker: NodeJS.Timeout | null = null;
   private watcher: fs.FSWatcher | null = null;
   private rescanTimer: NodeJS.Timeout | null = null;
+  private lastAnnouncement: string | null = null;
+  private announceNext = true;
+  private announceTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly deps: BackingDeps) {
     super();
   }
 
   public async init(): Promise<void> {
+    try {
+      if (this.deps.settingsFile && fs.existsSync(this.deps.settingsFile)) {
+        const s = JSON.parse(fs.readFileSync(this.deps.settingsFile, 'utf8')) as { announceNext?: unknown };
+        if (typeof s.announceNext === 'boolean') this.announceNext = s.announceNext;
+      }
+    } catch {
+      // damaged settings: defaults
+    }
     try {
       fs.mkdirSync(this.deps.dir, { recursive: true });
     } catch {
@@ -70,6 +87,7 @@ export class BackingService extends EventEmitter {
   public dispose(): void {
     this.watcher?.close();
     if (this.ticker) clearInterval(this.ticker);
+    if (this.announceTimer) clearTimeout(this.announceTimer);
     this.player?.stop();
   }
 
@@ -99,6 +117,8 @@ export class BackingService extends EventEmitter {
       library,
       unmatched: this.scan.unmatched,
       folder: this.deps.dir,
+      lastAnnouncement: this.lastAnnouncement,
+      announceNext: this.announceNext,
     };
   }
 
@@ -139,27 +159,49 @@ export class BackingService extends EventEmitter {
     return { blocking, info };
   }
 
-  /** The song's announcements as audio; problems become a warning, never a stop */
-  private async voiceFor(songId: string): Promise<{ voice?: VoiceClips; problem?: string }> {
-    const song = this.deps.getShow().songs.find((s) => s.id === songId);
-    const list = song?.announcements ?? [];
-    if (!list.length) return {};
-    if (!this.deps.speech) return { problem: 'Annunci non disponibili: su questo computer manca la voce.' };
+  /**
+   * Say something in the in-ears (mixer channel 5 only). Problems become a warning: a missing
+   * voice never stops the show.
+   */
+  public async announce(text: string): Promise<boolean> {
+    const t = text.trim().slice(0, 200);
+    if (!t) return false;
+    this.lastAnnouncement = t;
+    this.emitState();
+    if (!this.player || !this.deps.speech) return false;
     try {
-      const clips = [];
-      for (const a of list) clips.push({ atSec: a.timeSec, samples: await this.deps.speech.render(a.text) });
-      return { voice: { key: JSON.stringify(list.map((a) => [a.timeSec, a.text])), clips } };
+      const audio = await this.deps.speech.render(t);
+      return this.player.say(audio);
     } catch (e) {
-      return { problem: `Annunci non disponibili: ${(e as Error).message}.` };
+      this.warnings = [`Annuncio non riuscito: ${(e as Error).message}.`];
+      this.emitState();
+      return false;
     }
+  }
+
+  public repeatAnnouncement(): void {
+    if (this.lastAnnouncement) void this.announce(this.lastAnnouncement);
+  }
+
+  public setAnnounceNext(on: boolean): void {
+    this.announceNext = on;
+    if (this.deps.settingsFile) {
+      try {
+        fs.writeFileSync(this.deps.settingsFile, JSON.stringify({ announceNext: on }, null, 2), 'utf8');
+      } catch {
+        // kept for this session anyway
+      }
+    }
+    this.emitState();
+  }
+
+  private cancelPendingAnnouncement(): void {
+    if (this.announceTimer) clearTimeout(this.announceTimer);
+    this.announceTimer = null;
   }
 
   /** Get the song ready (and the next one) so Play starts at once */
   public prepare(songId: string | null): void {
-    void this.prepareAsync(songId);
-  }
-
-  private async prepareAsync(songId: string | null): Promise<void> {
     // A new song on stage: old warnings no longer apply
     if (this.warnings.length && this.player?.getState().status !== 'playing') {
       this.warnings = [];
@@ -167,9 +209,7 @@ export class BackingService extends EventEmitter {
     }
     if (!this.player || !songId) return;
     const stems = this.stemsFor(songId);
-    if (!(stems.base || stems.click || stems.cue)) return;
-    const { voice } = await this.voiceFor(songId);
-    this.player.prepare(songId, stems, voice);
+    if (stems.base || stems.click || stems.cue) this.player.prepare(songId, stems);
   }
 
   public async play(songId?: string, force = false): Promise<void> {
@@ -192,18 +232,22 @@ export class BackingService extends EventEmitter {
       this.emitState();
       return;
     }
-    const [{ blocking, info }, { voice, problem }] = await Promise.all([this.check(), this.voiceFor(id)]);
-    this.warnings = [...blocking, ...info, ...(problem ? [problem] : [])];
+    const { blocking, info } = await this.check();
+    this.warnings = [...blocking, ...info];
     if (blocking.length && !force) {
       this.emitState();
       return;
     }
+    // Play wins over an announcement not said yet
+    this.cancelPendingAnnouncement();
     if (id !== show.activeSongId) this.deps.activateSong(id);
-    this.player.play(id, stems, voice);
+    this.player.play(id, stems);
     this.preloadNext(id);
   }
 
+  /** Stop: the song and any voice, at once */
   public stop(): void {
+    this.cancelPendingAnnouncement();
     this.player?.stop();
   }
 
@@ -227,8 +271,15 @@ export class BackingService extends EventEmitter {
       // Medley: go on without stopping on warnings already accepted for this show
       void this.play(next.id, true);
     } else if (next) {
-      // Usual case: stop and get the next song ready
+      // Usual case: stop, get the next song ready and tell the band what comes next
       this.deps.activateSong(next.id);
+      if (this.announceNext) {
+        this.cancelPendingAnnouncement();
+        this.announceTimer = setTimeout(() => {
+          this.announceTimer = null;
+          void this.announce(nextSongText(next));
+        }, this.deps.announceDelayMs ?? 1200);
+      }
     }
   }
 }
