@@ -54,6 +54,14 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
     }
   }, [discovered]);
 
+  // Esc closes the window (it also opens by itself at startup)
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const connectWithSafeSync = (targetIp: string) => {

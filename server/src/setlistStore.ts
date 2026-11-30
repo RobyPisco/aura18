@@ -7,6 +7,10 @@ import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = APP_DATA_DIR;
 const SETLISTS_FILE = path.join(DATA_DIR, 'setlists.json');
+/** One PDF file per song (no longer embedded in setlists.json: it was resent to every phone) */
+const PDF_DIR = path.join(DATA_DIR, 'pdfs');
+const MAX_PDF_BYTES = 40 * 1024 * 1024;
+const pdfFile = (songId: string) => path.join(PDF_DIR, `${songId.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`);
 
 function createSeedShow(): ShowState {
   const songs: Song[] = [
@@ -139,6 +143,53 @@ export class SetlistStore {
 
   constructor() {
     this.show = this.load();
+    this.migrateEmbeddedPdfs();
+  }
+
+  /** Old data: PDFs embedded as base64 in the song -> separate files */
+  private migrateEmbeddedPdfs(): void {
+    let changed = false;
+    for (const s of this.show.songs) {
+      if (!s.pdfDataUrl) continue;
+      const m = /^data:application\/pdf;base64,(.+)$/s.exec(s.pdfDataUrl);
+      if (m) {
+        fs.mkdirSync(PDF_DIR, { recursive: true });
+        fs.writeFileSync(pdfFile(s.id), Buffer.from(m[1], 'base64'));
+        s.pdfVersion = Date.now();
+      }
+      delete s.pdfDataUrl;
+      changed = true;
+    }
+    if (changed) this.save();
+  }
+
+  /** Path of a song's PDF, if it has one */
+  public pdfPath(songId: string): string | null {
+    const s = this.show.songs.find((x) => x.id === songId);
+    const f = pdfFile(songId);
+    return s?.pdfVersion && fs.existsSync(f) ? f : null;
+  }
+
+  /** Store a song's PDF (must really be a PDF, max 40 MB) */
+  public setPdf(songId: string, data: Buffer): { ok: true; song: Song } | { ok: false; error: string } {
+    const s = this.show.songs.find((x) => x.id === songId);
+    if (!s) return { ok: false, error: 'Brano non trovato' };
+    if (data.length > MAX_PDF_BYTES) return { ok: false, error: 'Il PDF supera i 40 MB.' };
+    if (data.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, error: 'Il file non è un PDF.' };
+    fs.mkdirSync(PDF_DIR, { recursive: true });
+    fs.writeFileSync(pdfFile(songId), data);
+    s.pdfVersion = Date.now();
+    this.save();
+    return { ok: true, song: s };
+  }
+
+  public removePdf(songId: string): Song | null {
+    const s = this.show.songs.find((x) => x.id === songId);
+    if (!s) return null;
+    fs.rmSync(pdfFile(songId), { force: true });
+    delete s.pdfVersion;
+    this.save();
+    return s;
   }
 
   private load(): ShowState {
@@ -163,7 +214,9 @@ export class SetlistStore {
     return this.show;
   }
 
-  public upsertSong(song: Partial<Song> & { id?: string }): Song {
+  public upsertSong(input: Partial<Song> & { id?: string }): Song {
+    // The PDF is managed only through its own upload route
+    const { pdfDataUrl: _legacy, pdfVersion: _v, ...song } = input;
     const existing = song.id ? this.show.songs.find((s) => s.id === song.id) : undefined;
     if (existing) {
       Object.assign(existing, song);
@@ -184,7 +237,6 @@ export class SetlistStore {
       notes: song.notes ?? '',
       lyricsChords: song.lyricsChords ?? '',
       prompterText: song.prompterText ?? '',
-      pdfDataUrl: song.pdfDataUrl,
       annotations: song.annotations ?? [],
       snapshotId: song.snapshotId,
       syncDelayBpm: song.syncDelayBpm ?? true,
@@ -195,6 +247,7 @@ export class SetlistStore {
   }
 
   public deleteSong(id: string): void {
+    fs.rmSync(pdfFile(id), { force: true });
     this.show.songs = this.show.songs.filter((s) => s.id !== id);
     this.show.setlists.forEach((sl) => {
       sl.songIds = sl.songIds.filter((sid) => sid !== id);

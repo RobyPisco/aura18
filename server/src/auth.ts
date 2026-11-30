@@ -83,6 +83,7 @@ const RULES: Array<[method: string, path: RegExp, level: AccessLevel]> = [
   // What musicians use on stage (stand, setlist leader, sampler pads, listening back)
   ['GET', /^\/api\/(show|sampler|lighting|panels|state|snapshots|recorder)$/, 'member'],
   ['GET', /^\/api\/sequences\/[^/]+$/, 'member'],
+  ['GET', /^\/api\/show\/songs\/[^/]+\/pdf$/, 'member'],
   ['GET', /^\/api\/recorder\/audio\//, 'member'],
   ['PUT', /^\/api\/show\/songs\/[^/]+\/annotations$/, 'member'],
   ['POST', /^\/api\/show\/activate$/, 'member'],

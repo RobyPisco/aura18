@@ -74,6 +74,9 @@ export const StageView: React.FC<StageViewProps> = ({
   const [bpmFlash, setBpmFlash] = useState<boolean>(false);
   const [cueMenuOpen, setCueMenuOpen] = useState<boolean>(false);
   const [customCueText, setCustomCueText] = useState<string>('');
+  /** PDF chosen for a song not saved yet: uploaded right after the first save */
+  const [pendingPdf, setPendingPdf] = useState<File | null>(null);
+  const [pdfMessage, setPdfMessage] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/snapshots')
@@ -124,7 +127,43 @@ export const StageView: React.FC<StageViewProps> = ({
     });
     const d = await r.json();
     if (d.show) onRefreshShow(d.show);
+    const savedId: string | undefined = d.song?.id ?? editingSong.id;
+    if (pendingPdf && savedId) await uploadPdf(savedId, pendingPdf);
+    setPendingPdf(null);
+    setPdfMessage(null);
     setEditingSong(null);
+  };
+
+  /** Upload a song's PDF as a file (never embedded in the setlist again) */
+  const uploadPdf = async (songId: string, file: File): Promise<boolean> => {
+    setPdfMessage('Caricamento del PDF…');
+    try {
+      const r = await fetch(`/api/show/songs/${songId}/pdf`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: file,
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setPdfMessage(d.error ?? 'Caricamento del PDF non riuscito.');
+        return false;
+      }
+      if (d.show) onRefreshShow(d.show);
+      if (d.song) setEditingSong((cur) => (cur && cur.id === songId ? { ...cur, pdfVersion: d.song.pdfVersion } : cur));
+      setPdfMessage('PDF caricato.');
+      return true;
+    } catch {
+      setPdfMessage('Server non raggiungibile: PDF non caricato.');
+      return false;
+    }
+  };
+
+  const removePdf = async (songId: string) => {
+    const r = await fetch(`/api/show/songs/${songId}/pdf`, { method: 'DELETE' });
+    const d = await r.json().catch(() => ({}));
+    if (d.show) onRefreshShow(d.show);
+    setEditingSong((cur) => (cur && cur.id === songId ? { ...cur, pdfVersion: undefined } : cur));
+    setPdfMessage('PDF rimosso.');
   };
 
   const deleteSong = async (id: string) => {
@@ -180,12 +219,13 @@ export const StageView: React.FC<StageViewProps> = ({
 
   const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !editingSong) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setEditingSong({ ...editingSong, pdfDataUrl: String(reader.result) });
-    };
-    reader.readAsDataURL(file);
+    if (editingSong.id) void uploadPdf(editingSong.id, file);
+    else {
+      setPendingPdf(file);
+      setPdfMessage(`“${file.name}” verrà caricato quando salvi il brano.`);
+    }
   };
 
   const filteredSongs = show.songs.filter(
@@ -525,7 +565,11 @@ export const StageView: React.FC<StageViewProps> = ({
                     </h3>
                     <button
                       type="button"
-                      onClick={() => setEditingSong(null)}
+                      onClick={() => {
+                        setEditingSong(null);
+                        setPendingPdf(null);
+                        setPdfMessage(null);
+                      }}
                       className="text-xs text-slate-400 hover:text-white cursor-pointer"
                     >
                       Annulla
@@ -667,11 +711,21 @@ export const StageView: React.FC<StageViewProps> = ({
                         </button>
                         <label className="text-[11px] text-cyan-400 hover:underline flex items-center gap-1 cursor-pointer">
                           <Upload className="w-3 h-3" />
-                          {editingSong.pdfDataUrl ? 'PDF Caricato ✓' : 'Allega PDF'}
+                          {editingSong.pdfVersion || pendingPdf ? 'Sostituisci PDF' : 'Allega PDF'}
                           <input type="file" accept="application/pdf" onChange={handlePdfUpload} className="hidden" />
                         </label>
+                        {editingSong.id && editingSong.pdfVersion ? (
+                          <button
+                            type="button"
+                            onClick={() => removePdf(editingSong.id!)}
+                            className="text-[11px] text-slate-400 hover:text-red-400 cursor-pointer"
+                          >
+                            Rimuovi PDF
+                          </button>
+                        ) : null}
                       </div>
                     </div>
+                    {pdfMessage && <p className="text-[11px] text-cyan-300 mb-1" role="status">{pdfMessage}</p>}
                     <textarea
                       rows={7}
                       value={editingSong.lyricsChords ?? ''}
@@ -727,7 +781,7 @@ export const StageView: React.FC<StageViewProps> = ({
                           <div className="text-xs font-bold text-white truncate">{s.title}</div>
                           <div className="text-[10px] text-slate-400 truncate">
                             {s.artist} · {s.key} · {s.bpm} BPM
-                            {s.pdfDataUrl ? ' · PDF' : ''}
+                            {s.pdfVersion ? ' · PDF' : ''}
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">

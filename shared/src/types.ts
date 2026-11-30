@@ -380,6 +380,12 @@ export interface Song {
   lyricsChords: string;
   /** Optional dedicated teleprompter script (falls back to lyricsChords stripped of chords) */
   prompterText?: string;
+  /**
+   * The song has a PDF score, stored as a separate file on the server
+   * (GET /api/show/songs/:id/pdf). The number changes at every upload (cache busting).
+   */
+  pdfVersion?: number;
+  /** @deprecated PDFs used to be embedded here; migrated to files on server start */
   pdfDataUrl?: string;
   /** Synchronized handwritten annotations & highlights */
   annotations?: AnnotationStroke[];

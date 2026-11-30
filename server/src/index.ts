@@ -288,6 +288,38 @@ app.put('/api/show/songs/:id/annotations', (req, res) => {
   res.json({ ok: true, show: setlistStore.getState() });
 });
 
+// Song PDF scores: separate files, downloaded only by the devices that open the song
+app.get('/api/show/songs/:id/pdf', (req, res) => {
+  const file = setlistStore.pdfPath(req.params.id);
+  if (!file) {
+    res.status(404).json({ error: 'Questo brano non ha un PDF' });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable'); // URL changes with ?v=
+  res.sendFile(file);
+});
+
+app.put('/api/show/songs/:id/pdf', express.raw({ type: 'application/pdf', limit: '40mb' }), (req, res) => {
+  const result = setlistStore.setPdf(req.params.id, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+  if (!result.ok) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  broadcast({ type: 'show_updated', show: setlistStore.getState() });
+  res.json({ song: result.song, show: setlistStore.getState() });
+});
+
+app.delete('/api/show/songs/:id/pdf', (req, res) => {
+  const song = setlistStore.removePdf(req.params.id);
+  if (!song) {
+    res.status(404).json({ error: 'Brano non trovato' });
+    return;
+  }
+  broadcast({ type: 'show_updated', show: setlistStore.getState() });
+  res.json({ song, show: setlistStore.getState() });
+});
+
 app.delete('/api/show/songs/:id', (req, res) => {
   setlistStore.deleteSong(req.params.id);
   broadcast({ type: 'show_updated', show: setlistStore.getState() });

@@ -1,3 +1,4 @@
+import { PdfPages } from './PdfPages';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   type AnnotationStroke,
@@ -676,17 +677,8 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             darkStage ? 'bg-[#070a10] border-white/10 text-slate-100' : 'bg-white border-slate-300 text-slate-900'
           }`}
         >
-          {activeSong.pdfDataUrl ? (
-            <iframe
-              src={activeSong.pdfDataUrl}
-              title={activeSong.title}
-              className="w-full h-[78vh] block"
-              style={
-                darkStage
-                  ? { filter: 'invert(0.92) hue-rotate(180deg) contrast(1.05)' }
-                  : undefined
-              }
-            />
+          {activeSong.pdfVersion ? (
+            <PdfPages url={`/api/show/songs/${encodeURIComponent(activeSong.id)}/pdf?v=${activeSong.pdfVersion}`} dark={darkStage} />
           ) : (
             <div className="p-6 sm:p-8 leading-relaxed" style={{ fontSize: `${fontSize}px` }}>
               {activeSong.notes && (
