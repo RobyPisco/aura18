@@ -98,6 +98,8 @@ export function useMixerStore() {
   });
   const [recordingSessions, setRecordingSessions] = useState<RecordingSession[]>([]);
   const [monitorConfig, setMonitorConfig] = useState<MonitorConfigState | null>(null);
+  /** Values AURA changed since the reference point ("Ripristina tutto") */
+  const [sessionChanges, setSessionChanges] = useState(0);
   const [myDevice, setMyDevice] = useState<BandDevice | null>(null);
   const [isLocalhost, setIsLocalhost] = useState<boolean>(true);
   const [requirePin, setRequirePin] = useState<boolean>(true);
@@ -195,6 +197,8 @@ export function useMixerStore() {
             setRecordingSessions(msg.sessions);
           } else if (msg.type === 'monitor_config_updated') {
             setMonitorConfig(msg.config);
+          } else if (msg.type === 'session_changes') {
+            setSessionChanges(msg.count);
           } else if (msg.type === 'monitor_solo_updated') {
             setState((prev) => (prev ? { ...prev, monitorSolo: msg.monitorSolo } : prev));
           }
@@ -299,6 +303,7 @@ export function useMixerStore() {
   const discover = useCallback(() => send({ type: 'discover' }), [send]);
   const undo = useCallback(() => send({ type: 'undo' }), [send]);
   const resetAll = useCallback(() => send({ type: 'reset_all' }), [send]);
+  const keepChanges = useCallback(() => send({ type: 'keep_changes' }), [send]);
 
   const clearSolo = useCallback(() => send({ type: 'clear_solo' }), [send]);
   const setSoloLevel = useCallback((level: number) => send({ type: 'set_solo_level', level }), [send]);
@@ -446,6 +451,8 @@ export function useMixerStore() {
     discover,
     undo,
     resetAll,
+    keepChanges,
+    sessionChanges,
     clearSolo,
     setSoloLevel,
     setSoloConfig,

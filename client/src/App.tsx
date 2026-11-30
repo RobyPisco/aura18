@@ -150,6 +150,8 @@ export const App: React.FC = () => {
     discover,
     undo,
     resetAll,
+    keepChanges,
+    sessionChanges,
     clearSolo,
     setSoloLevel,
     setSoloConfig,
@@ -378,11 +380,19 @@ export const App: React.FC = () => {
         onTapTempo={tapTempo}
         onLockScreen={() => setLockOpen(true)}
         onUndo={undo}
+        sessionChanges={sessionChanges}
         onResetAll={() => {
-          if (window.confirm('Ripristinare tutte le modifiche ai valori iniziali della sessione?')) {
+          if (
+            window.confirm(
+              `Rimettere sul mixer i valori di partenza? Annulla ${sessionChanges} ${
+                sessionChanges === 1 ? 'modifica fatta' : 'modifiche fatte'
+              } da AURA dall'ultimo collegamento o dall'ultimo "Mantieni modifiche". Le modifiche fatte da altre app restano.`,
+            )
+          ) {
             resetAll();
           }
         }}
+        onKeepChanges={keepChanges}
         onOpenQuickDrawer={(d) => setQuickDrawer((cur) => (cur === d ? null : d))}
         onOpenAi={() => setAiModalOpen(true)}
         onOpenGoPro={() => setGoProModalOpen(true)}

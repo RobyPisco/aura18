@@ -117,3 +117,53 @@ test('More mixes on one phone: a musician controls exactly the mixes assigned', 
   ds.update('dev-two00001', { assignedBuses: [] });
   assert.deepEqual(deviceBuses(ds.get('dev-two00001')), [1, 4]);
 });
+
+test('Ripristina tutto reverts only what AURA changed; Mantieni modifiche sets a new reference', () => {
+  const e = new MixerEngine();
+  const st = () => e.getState();
+  const kick0 = st().channels[0].fader;
+  const send0 = st().channels[1].sends![0].level;
+  e.setParam('ch/01', 'fader', 0.2);
+  e.setParam('ch/02', 'sends.0.level', 0.9);
+  e.setParam('ch/02', 'sends.0.level', 0.3); // same param twice: one change, original kept
+  assert.equal(e.sessionChangeCount, 2);
+
+  // A change coming from the mixer (another app) is not AURA's: never reverted
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const anyE = e as any;
+  st().connection.mode = 'live';
+  anyE.oscClient.send = () => {};
+  anyE.oscClient.emit('osc', { address: '/ch/03/mix/fader', args: [{ type: 'f', value: 0.11 }] }, '192.168.8.10');
+  assert.equal(e.sessionChangeCount, 2);
+
+  e.resetAll();
+  assert.equal(st().channels[0].fader, kick0);
+  assert.equal(st().channels[1].sends![0].level, send0);
+  assert.equal(st().channels[2].fader, 0.11, 'external change untouched');
+  assert.equal(e.sessionChangeCount, 0);
+
+  e.setParam('ch/01', 'fader', 0.4);
+  e.keepChanges();
+  assert.equal(e.sessionChangeCount, 0);
+  e.resetAll();
+  assert.equal(st().channels[0].fader, 0.4, 'kept change stays after Ripristina tutto');
+
+  // Moving a value back to where it started removes it from the list
+  e.setParam('ch/01', 'fader', 0.5);
+  e.setParam('ch/01', 'fader', 0.4);
+  assert.equal(e.sessionChangeCount, 0);
+});
+
+test('Ripristina tutto also undoes a snapshot/profile recall', () => {
+  const e = new MixerEngine();
+  const before = structuredClone(e.getState());
+  const next = structuredClone(before);
+  next.channels[4].fader = 0.05;
+  next.buses[0].sends = undefined;
+  next.channels[4].sends![2].level = 0.99;
+  e.applyState(next);
+  assert.ok(e.sessionChangeCount >= 2);
+  e.resetAll();
+  assert.equal(e.getState().channels[4].fader, before.channels[4].fader);
+  assert.equal(e.getState().channels[4].sends![2].level, before.channels[4].sends![2].level);
+});

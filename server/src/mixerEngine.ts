@@ -145,6 +145,8 @@ export class MixerEngine extends EventEmitter {
       packetLossPct: 0,
       ...detectLinkToIp(targetIp),
     };
+    // A new connection is the new reference point for "Ripristina tutto"
+    this.keepChanges();
     // A Monitor Solo that was active when the server stopped is still applied on the mixer:
     // restore it so "Torna al mix" brings back the right sends.
     const savedSolo = this.persist?.getSolo();
@@ -191,6 +193,7 @@ export class MixerEngine extends EventEmitter {
     if (!strip) return false;
     const prevValue = applyPathToStrip(strip, path, value);
     if (prevValue === value) return false;
+    this.recordChange(stripId, path, prevValue, value);
 
     if (recordUndo) {
       const last = this.undoStack[this.undoStack.length - 1];
@@ -700,6 +703,7 @@ export class MixerEngine extends EventEmitter {
 
   public applyState(next: MixerState): void {
     const conn = this.state.connection;
+    this.recordStateDiff(this.state, next);
     this.state = next;
     this.state.connection = conn;
     if (!this.state.hwSnapshots) {
@@ -1134,15 +1138,96 @@ export class MixerEngine extends EventEmitter {
     this.setParam(entry.stripId, entry.path, entry.prevValue, undefined, false);
   }
 
+  // ---------------------------------------------------------------------------
+  // "Ripristina tutto" / "Mantieni modifiche" (like Bandimo): AURA remembers the original
+  // value of everything IT changed on the mixer since the reference point (connection or the
+  // last "Mantieni modifiche"). Changes made by other apps (X AIR, X Air Edit) are not tracked.
+  // ---------------------------------------------------------------------------
+
+  private changeLog = new Map<string, { stripId: string; path: string; original: unknown }>();
+  private revertingChanges = false;
+  private changesTimer: NodeJS.Timeout | null = null;
+
+  public get sessionChangeCount(): number {
+    return this.changeLog.size;
+  }
+
+  private recordChange(stripId: string, path: string, prev: unknown, next: unknown): void {
+    if (this.applyingIncoming || this.revertingChanges) return;
+    const key = `${stripId}|${path}`;
+    const entry = this.changeLog.get(key);
+    if (!entry) this.changeLog.set(key, { stripId, path, original: prev });
+    else if (entry.original === next) this.changeLog.delete(key); // back where it started
+    this.emitChangesSoon();
+  }
+
+  /** Recalls (snapshots, profiles, imports) replace the whole state: log what they changed */
+  private recordStateDiff(before: MixerState, after: MixerState): void {
+    const flatten = (obj: unknown, prefix: string, out: Map<string, unknown>) => {
+      if (obj === null || typeof obj !== 'object') {
+        out.set(prefix, obj);
+        return;
+      }
+      for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+        if (!prefix && (k === 'id' || k === 'kind' || k === 'index')) continue;
+        flatten(v, prefix ? `${prefix}.${k}` : k, out);
+      }
+    };
+    const strips = (s: MixerState) => [...s.channels, s.aux, ...s.fxReturns, ...s.buses, ...s.dcas, s.lr];
+    const afterById = new Map(strips(after).map((s) => [s.id, s]));
+    for (const a of strips(before)) {
+      const b = afterById.get(a.id);
+      if (!b) continue;
+      const fa = new Map<string, unknown>();
+      const fb = new Map<string, unknown>();
+      flatten(a, '', fa);
+      flatten(b, '', fb);
+      for (const [path, prev] of fa) {
+        const next = fb.get(path);
+        if (next !== undefined && next !== prev) this.recordChange(a.id, path, prev, next);
+      }
+    }
+  }
+
+  private emitChangesSoon(): void {
+    if (this.changesTimer) return;
+    this.changesTimer = setTimeout(() => {
+      this.changesTimer = null;
+      this.emit('session_changes', this.changeLog.size);
+    }, 150);
+  }
+
+  /** "Mantieni modifiche": the current state becomes the new reference point */
+  public keepChanges(): void {
+    this.changeLog.clear();
+    this.emitChangesSoon();
+  }
+
+  /**
+   * "Ripristina tutto": put back every value AURA changed since the reference point, then read
+   * those values back from the XR18 to confirm what really arrived.
+   */
   public resetAll(): void {
-    const conn = this.state.connection;
-    this.state = structuredClone(this.baseline);
-    this.state.connection = conn;
-    this.undoStack = [];
-    this.state.monitorSolo = Array.from({ length: 6 }, () => null);
+    this.releaseAllMonitorSolos();
+    const entries = [...this.changeLog.values()];
+    this.revertingChanges = true;
+    try {
+      for (const e of entries) this.setParam(e.stripId, e.path, e.original, 'Ripristina tutto', false);
+    } finally {
+      this.revertingChanges = false;
+    }
+    this.changeLog.clear();
     this.syncAllSendMutes();
-    this.emit('full_state', this.state, 0);
-    this.emitMonitorSolo();
+    this.emit('full_state', this.state, this.undoStack.length);
+    this.emitChangesSoon();
+    if (this.state.connection.mode === 'live') {
+      setTimeout(() => {
+        for (const e of entries) {
+          const q = this.oscFor(e.stripId, e.path, e.original);
+          if (q) this.oscClient.send(q.address);
+        }
+      }, MixerEngine.READBACK_DELAY_MS);
+    }
   }
 
   private bindOscEvents(): void {

@@ -648,6 +648,7 @@ function sendInit(ws: WebSocket): void {
   send({ type: 'stage_sync_updated', sync: stageLiveSync });
   send({ type: 'recorder_updated', status: recorderStore.getStatus(), sessions: recorderStore.listSessions() });
   send({ type: 'monitor_config_updated', config: monitorStore.getState() });
+  send({ type: 'session_changes', count: engine.sessionChangeCount });
 }
 
 /**
@@ -695,6 +696,9 @@ engine.on('meters', (data) => {
 });
 engine.on('discovered', (mixers) => {
   broadcast({ type: 'discovered', mixers });
+});
+engine.on('session_changes', (count) => {
+  broadcast({ type: 'session_changes', count });
 });
 engine.on('monitor_solo_updated', (monitorSolo) => {
   broadcast({ type: 'monitor_solo_updated', monitorSolo });
@@ -852,6 +856,9 @@ wss.on('connection', (ws, req) => {
           break;
         case 'reset_all':
           engine.resetAll();
+          break;
+        case 'keep_changes':
+          engine.keepChanges();
           break;
         case 'clear_solo':
           engine.clearSolo();

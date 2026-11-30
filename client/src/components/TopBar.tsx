@@ -5,6 +5,7 @@ import {
   WifiOff,
   Undo2,
   RotateCcw,
+  Check,
   Radio,
   Sparkles,
   Bot,
@@ -65,6 +66,9 @@ interface TopBarProps {
   onLockScreen: () => void;
   onUndo: () => void;
   onResetAll: () => void;
+  /** Values AURA changed since the reference point */
+  sessionChanges: number;
+  onKeepChanges: () => void;
   onOpenQuickDrawer: (drawer: 'monitor' | 'tuner') => void;
   onOpenAi: () => void;
   onOpenGoPro: () => void;
@@ -99,6 +103,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onLockScreen,
   onUndo,
   onResetAll,
+  sessionChanges,
+  onKeepChanges,
   onOpenQuickDrawer,
   onOpenAi,
   onOpenGoPro,
@@ -492,13 +498,30 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <div className="h-px bg-white/10 my-0.5" />
                 <button
                   type="button"
+                  disabled={sessionChanges === 0}
                   onClick={() => {
                     setToolsOpen(false);
                     onResetAll();
                   }}
-                  className="px-3 py-2 rounded-xl hover:bg-amber-500/15 text-left text-xs font-semibold text-amber-300 flex items-center gap-2 cursor-pointer"
+                  className="px-3 py-2 rounded-xl hover:bg-amber-500/15 text-left text-xs font-semibold text-amber-300 flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
+                  title="Rimette sul mixer i valori di partenza di tutto quello che AURA ha cambiato"
                 >
-                  <RotateCcw className="w-4 h-4" /> Ripristina Sessione
+                  <RotateCcw className="w-4 h-4" /> Ripristina tutto
+                  <span className="ml-auto font-normal text-slate-400">
+                    {sessionChanges === 0 ? 'nessuna modifica' : `${sessionChanges} ${sessionChanges === 1 ? 'modifica' : 'modifiche'}`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={sessionChanges === 0}
+                  onClick={() => {
+                    setToolsOpen(false);
+                    onKeepChanges();
+                  }}
+                  className="px-3 py-2 rounded-xl hover:bg-white/5 text-left text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
+                  title="Le modifiche fatte finora diventano il nuovo punto di partenza"
+                >
+                  <Check className="w-4 h-4" /> Mantieni modifiche
                 </button>
               </div>
             </>

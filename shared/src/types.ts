@@ -742,7 +742,10 @@ export type ClientWsMessage =
   | { type: 'apply_routing_preset'; preset: 'live_default' | 'rec_post_eq' | 'iem_prefader' }
   | { type: 'discover' }
   | { type: 'undo' }
+  /** "Ripristina tutto": revert every value AURA changed since the reference point */
   | { type: 'reset_all' }
+  /** "Mantieni modifiche": the current state becomes the reference point */
+  | { type: 'keep_changes' }
   | { type: 'clear_solo' }
   | { type: 'set_solo_level'; level: number }
   | {
@@ -795,4 +798,6 @@ export type ServerWsMessage =
   | { type: 'stage_cue_fired'; cue: StageCueMessage }
   | { type: 'recorder_updated'; status: RecorderStatus; sessions: RecordingSession[] }
   | { type: 'monitor_config_updated'; config: MonitorConfigState }
-  | { type: 'monitor_solo_updated'; monitorSolo: Array<MonitorSoloState | null> };
+  | { type: 'monitor_solo_updated'; monitorSolo: Array<MonitorSoloState | null> }
+  /** How many values AURA changed since the reference point (for "Ripristina tutto") */
+  | { type: 'session_changes'; count: number };
