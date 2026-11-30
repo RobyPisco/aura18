@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
 import type { BackingState, ShowState, Song } from '@aura18/shared';
-import { BackingPlayer, type AudioSink } from './player.js';
+import { BackingPlayer, type AudioSink, type VoiceClips } from './player.js';
+import type { SpeechEngine } from './tts.js';
 import { scanBackingDir, type BackingScan, type SongStems } from './library.js';
 
 /** Mixer channels of the user's live setup: click + cue on 5 (in-ears only), backing on 6 */
@@ -22,6 +23,8 @@ export interface BackingDeps {
   };
   /** Created lazily: the native audio component may be missing on some computers */
   createSink(): Promise<AudioSink | null>;
+  /** Voice for the spoken announcements (none: announcements are skipped) */
+  speech?: SpeechEngine | null;
 }
 
 /**
@@ -136,8 +139,27 @@ export class BackingService extends EventEmitter {
     return { blocking, info };
   }
 
+  /** The song's announcements as audio; problems become a warning, never a stop */
+  private async voiceFor(songId: string): Promise<{ voice?: VoiceClips; problem?: string }> {
+    const song = this.deps.getShow().songs.find((s) => s.id === songId);
+    const list = song?.announcements ?? [];
+    if (!list.length) return {};
+    if (!this.deps.speech) return { problem: 'Annunci non disponibili: su questo computer manca la voce.' };
+    try {
+      const clips = [];
+      for (const a of list) clips.push({ atSec: a.timeSec, samples: await this.deps.speech.render(a.text) });
+      return { voice: { key: JSON.stringify(list.map((a) => [a.timeSec, a.text])), clips } };
+    } catch (e) {
+      return { problem: `Annunci non disponibili: ${(e as Error).message}.` };
+    }
+  }
+
   /** Get the song ready (and the next one) so Play starts at once */
   public prepare(songId: string | null): void {
+    void this.prepareAsync(songId);
+  }
+
+  private async prepareAsync(songId: string | null): Promise<void> {
     // A new song on stage: old warnings no longer apply
     if (this.warnings.length && this.player?.getState().status !== 'playing') {
       this.warnings = [];
@@ -145,7 +167,9 @@ export class BackingService extends EventEmitter {
     }
     if (!this.player || !songId) return;
     const stems = this.stemsFor(songId);
-    if (stems.base || stems.click || stems.cue) this.player.prepare(songId, stems);
+    if (!(stems.base || stems.click || stems.cue)) return;
+    const { voice } = await this.voiceFor(songId);
+    this.player.prepare(songId, stems, voice);
   }
 
   public async play(songId?: string, force = false): Promise<void> {
@@ -168,14 +192,14 @@ export class BackingService extends EventEmitter {
       this.emitState();
       return;
     }
-    const { blocking, info } = await this.check();
-    this.warnings = [...blocking, ...info];
+    const [{ blocking, info }, { voice, problem }] = await Promise.all([this.check(), this.voiceFor(id)]);
+    this.warnings = [...blocking, ...info, ...(problem ? [problem] : [])];
     if (blocking.length && !force) {
       this.emitState();
       return;
     }
     if (id !== show.activeSongId) this.deps.activateSong(id);
-    this.player.play(id, stems);
+    this.player.play(id, stems, voice);
     this.preloadNext(id);
   }
 

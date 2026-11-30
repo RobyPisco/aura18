@@ -16,6 +16,22 @@ export interface AudioSink {
   stop(): void;
 }
 
+/** Spoken announcements already turned into audio, placed on the click + cue side */
+export interface VoiceClips {
+  /** Changes when any announcement changes (part of the cache key) */
+  key: string;
+  clips: { atSec: number; samples: Float32Array }[];
+}
+
+/** Announcement level when the song has no click to match: -12 dBFS peak */
+const VOICE_FALLBACK_PEAK = Math.pow(10, -12 / 20);
+
+function peak(a: Float32Array | null): number {
+  let p = 0;
+  if (a) for (let i = 0; i < a.length; i++) p = Math.max(p, Math.abs(a[i]));
+  return p;
+}
+
 export type PlayerStatus = 'idle' | 'loading' | 'ready' | 'playing' | 'error';
 
 export interface PlayerState {
@@ -86,8 +102,8 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Decode and mix a song's stems (cached; a re-exported file is picked up automatically) */
-  public load(songId: string, stems: SongStems): Loaded {
-    const key = this.cacheKey(songId, stems);
+  public load(songId: string, stems: SongStems, voice?: VoiceClips): Loaded {
+    const key = `${this.cacheKey(songId, stems)}|${voice?.key ?? ''}`;
     const hit = this.cache.get(songId);
     if (hit && hit.key === key) return hit;
     const read = (f?: string) => (f ? resample(decodeWav(fs.readFileSync(f)), OUTPUT_RATE) : null);
@@ -102,6 +118,21 @@ export class BackingPlayer extends EventEmitter {
       pcm[i * 2] = l > 1 ? 1 : l < -1 ? -1 : l;
       pcm[i * 2 + 1] = base?.[i] ?? 0;
     }
+    if (voice?.clips.length) {
+      // Announcements as loud as the click (never louder), so they never surprise the ears
+      const target = peak(click) || peak(cue) || VOICE_FALLBACK_PEAK;
+      for (const clip of voice.clips) {
+        const p = peak(clip.samples);
+        if (!p) continue;
+        const gain = target / p;
+        const start = Math.round(clip.atSec * OUTPUT_RATE);
+        for (let i = 0; i < clip.samples.length && start + i < frames; i++) {
+          if (start + i < 0) continue;
+          const v = pcm[(start + i) * 2] + clip.samples[i] * gain;
+          pcm[(start + i) * 2] = v > 1 ? 1 : v < -1 ? -1 : v;
+        }
+      }
+    }
     const loaded: Loaded = { key, pcm, frames, stems: { base: !!base, click: !!click, cue: !!cue } };
     this.cache.set(songId, loaded);
     // Keep memory bounded: current + next song are enough
@@ -110,10 +141,10 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Prepare a song so Play is immediate (decoding a 4-minute song takes ~1 s) */
-  public prepare(songId: string, stems: SongStems): void {
+  public prepare(songId: string, stems: SongStems, voice?: VoiceClips): void {
     if (this.state.status === 'playing') {
       try {
-        this.load(songId, stems); // preload the next one silently
+        this.load(songId, stems, voice); // preload the next one silently
       } catch {
         // reported when it is actually played
       }
@@ -121,7 +152,7 @@ export class BackingPlayer extends EventEmitter {
     }
     this.set({ status: 'loading', songId, message: null });
     try {
-      const l = this.load(songId, stems);
+      const l = this.load(songId, stems, voice);
       this.current = l;
       this.framePos = 0;
       this.playedFrames = 0;
@@ -132,14 +163,14 @@ export class BackingPlayer extends EventEmitter {
     }
   }
 
-  public play(songId: string, stems: SongStems): boolean {
+  public play(songId: string, stems: SongStems, voice?: VoiceClips): boolean {
     if (!this.sink.isAvailable()) {
       this.set({ status: 'error', songId, message: 'La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.' });
       return false;
     }
     this.stop();
     try {
-      this.current = this.load(songId, stems);
+      this.current = this.load(songId, stems, voice);
     } catch (e) {
       this.set({ status: 'error', songId, message: (e as Error).message });
       return false;

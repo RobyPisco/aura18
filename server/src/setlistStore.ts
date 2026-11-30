@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Setlist, ShowState, Song } from '@aura18/shared';
+import type { BackingAnnouncement, Setlist, ShowState, Song } from '@aura18/shared';
 import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -138,6 +138,21 @@ Then you [A7]suffer, [B7]superstition ain't the [Em7]way`,
   };
 }
 
+/** Announcements come from the apps: keep only well-formed ones, sorted by time */
+export function sanitizeAnnouncements(input: unknown): BackingAnnouncement[] {
+  if (!Array.isArray(input)) return [];
+  const out: BackingAnnouncement[] = [];
+  for (const a of input.slice(0, 200)) {
+    if (!a || typeof a !== 'object') continue;
+    const { id, timeSec, text } = a as Record<string, unknown>;
+    const t = Number(timeSec);
+    const s = typeof text === 'string' ? text.trim().slice(0, 200) : '';
+    if (!Number.isFinite(t) || t < 0 || t > 3600 || !s) continue;
+    out.push({ id: typeof id === 'string' && id ? id.slice(0, 64) : `ann-${out.length}-${Date.now()}`, timeSec: Math.round(t * 10) / 10, text: s });
+  }
+  return out.sort((x, y) => x.timeSec - y.timeSec);
+}
+
 export class SetlistStore {
   private show: ShowState;
 
@@ -217,6 +232,7 @@ export class SetlistStore {
   public upsertSong(input: Partial<Song> & { id?: string }): Song {
     // The PDF is managed only through its own upload route
     const { pdfDataUrl: _legacy, pdfVersion: _v, ...song } = input;
+    if ('announcements' in song) song.announcements = sanitizeAnnouncements(song.announcements);
     const existing = song.id ? this.show.songs.find((s) => s.id === song.id) : undefined;
     if (existing) {
       Object.assign(existing, song);
@@ -240,6 +256,8 @@ export class SetlistStore {
       annotations: song.annotations ?? [],
       snapshotId: song.snapshotId,
       syncDelayBpm: song.syncDelayBpm ?? true,
+      continueToNext: song.continueToNext === true,
+      announcements: song.announcements ?? [],
     };
     this.show.songs.push(created);
     this.save();

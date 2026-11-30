@@ -1,13 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { PadSynthPreset, SamplerBank, SamplerPad, SamplerState, SongSequence } from '@aura18/shared';
-import { DATA_DIR as APP_DATA_DIR } from './paths.js';
+import type { PadSynthPreset, SamplerBank, SamplerPad, SamplerState } from '@aura18/shared';
+import { DATA_DIR } from './paths.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = APP_DATA_DIR;
 const SAMPLER_FILE = path.join(DATA_DIR, 'sampler.json');
-const SEQUENCES_FILE = path.join(DATA_DIR, 'sequences.json');
 
 function createDefaultBank(): SamplerBank {
   const seeds: Array<{ label: string; color: string; key: string; synth: PadSynthPreset; mode: SamplerPad['mode']; choke: number }> = [
@@ -46,11 +42,9 @@ function createDefaultBank(): SamplerBank {
 
 export class SamplerSequenceStore {
   private sampler: SamplerState;
-  private sequences: Record<string, SongSequence>;
 
   constructor() {
     this.sampler = this.loadSampler();
-    this.sequences = this.loadSequences();
   }
 
   private loadSampler(): SamplerState {
@@ -75,61 +69,6 @@ export class SamplerSequenceStore {
     fs.writeFileSync(SAMPLER_FILE, JSON.stringify(data, null, 2), 'utf8');
   }
 
-  private loadSequences(): Record<string, SongSequence> {
-    try {
-      if (fs.existsSync(SEQUENCES_FILE)) {
-        return JSON.parse(fs.readFileSync(SEQUENCES_FILE, 'utf8')) as Record<string, SongSequence>;
-      }
-    } catch {
-      // ignore
-    }
-    const seed: Record<string, SongSequence> = {
-      'song-1': {
-        songId: 'song-1',
-        durationSec: 245,
-        clickEnabled: true,
-        countInBars: 1,
-        stems: [
-          {
-            id: 'stem-pad',
-            name: 'Synth Strings Stereo',
-            color: '#06b6d4',
-            volume: 0.8,
-            muted: false,
-            solo: false,
-            offsetSec: 0,
-            outputGroup: 'main',
-          },
-          {
-            id: 'stem-bvox',
-            name: 'Cori Armonizzati',
-            color: '#d946ef',
-            volume: 0.75,
-            muted: false,
-            solo: false,
-            offsetSec: 0,
-            outputGroup: 'main',
-          },
-        ],
-        cues: [
-          { id: 'cue-1', timeSec: 2, text: 'Intro piano e voce' },
-          { id: 'cue-2', timeSec: 16, text: 'Strofa uno' },
-          { id: 'cue-3', timeSec: 48, text: 'Ritornello, entra tutta la band' },
-        ],
-        commands: [
-          { id: 'cmd-1', timeSec: 0.5, label: 'Avvia Gobbo', action: 'prompter_start' },
-        ],
-      },
-    };
-    this.saveSequences(seed);
-    return seed;
-  }
-
-  private saveSequences(data: Record<string, SongSequence> = this.sequences): void {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(SEQUENCES_FILE, JSON.stringify(data, null, 2), 'utf8');
-  }
-
   public getSampler(): SamplerState {
     return this.sampler;
   }
@@ -146,26 +85,5 @@ export class SamplerSequenceStore {
       this.saveSampler();
     }
     return this.sampler;
-  }
-
-  public getSequence(songId: string, fallbackDuration = 210): SongSequence {
-    if (!this.sequences[songId]) {
-      this.sequences[songId] = {
-        songId,
-        durationSec: fallbackDuration,
-        clickEnabled: true,
-        countInBars: 1,
-        stems: [],
-        cues: [],
-        commands: [],
-      };
-    }
-    return this.sequences[songId];
-  }
-
-  public saveSequence(seq: SongSequence): SongSequence {
-    this.sequences[seq.songId] = seq;
-    this.saveSequences();
-    return seq;
   }
 }

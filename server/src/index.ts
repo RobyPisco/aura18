@@ -27,7 +27,8 @@ import { MonitorStore } from './monitorStore.js';
 import { SendMuteStore } from './sendMuteStore.js';
 import { ProfileStore, type ProfileIO } from './profileStore.js';
 import { BackingService } from './backing/service.js';
-import { BACKING_DIR } from './paths.js';
+import { WindowsSpeech } from './backing/tts.js';
+import { BACKING_DIR, dataFile } from './paths.js';
 import {
   JoinRateLimiter,
   apiAccessMiddleware,
@@ -118,6 +119,7 @@ const backing = new BackingService({
     const { RtAudioSink } = await import('./backing/rtSink.js'); // native component, loaded only here
     return new RtAudioSink();
   },
+  speech: process.platform === 'win32' ? new WindowsSpeech(dataFile('tts')) : null,
 });
 void backing.init();
 
@@ -397,7 +399,7 @@ app.post('/api/show/activate', (req, res) => {
   const song = activateShow(activeSetlistId, activeSongId);
   res.json({ show: setlistStore.getState(), activeSong: song });
 });
-// --- Sampler & Multi-Track Sequences ---
+// --- Sampler ---
 app.get('/api/sampler', (_req, res) => {
   res.json({ sampler: samplerStore.getSampler() });
 });
@@ -413,15 +415,6 @@ app.post('/api/sampler/trigger/:padId', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/sequences/:songId', (req, res) => {
-  const song = setlistStore.getState().songs.find((s) => s.id === req.params.songId);
-  res.json({ sequence: samplerStore.getSequence(req.params.songId, song?.durationSec ?? 210) });
-});
-
-app.put('/api/sequences/:songId', (req, res) => {
-  const saved = samplerStore.saveSequence(req.body.sequence);
-  res.json({ sequence: saved });
-});
 
 // --- Gemini AI Mixing Assistant (Optional, Local Key Only) ---
 app.get('/api/ai/config', (_req, res) => {

@@ -29,7 +29,6 @@ export type ActiveTab =
   | 'channel'
   | 'monitor'
   | 'stage'
-  | 'tracks'
   | 'sampler'
   | 'panel'
   | 'lighting'

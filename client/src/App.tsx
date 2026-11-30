@@ -20,7 +20,6 @@ import { LockScreenModal } from './components/LockScreenModal';
 import { PairingScreen } from './components/PairingScreen';
 
 // Lazy-load secondary views so smartphones & older iPads boot Monitor/Mixer/Leggio in milliseconds
-const SequenceView = lazy(() => import('./components/SequenceView').then((m) => ({ default: m.SequenceView })));
 const SamplerView = lazy(() => import('./components/SamplerView').then((m) => ({ default: m.SamplerView })));
 const ControlPanelView = lazy(() => import('./components/ControlPanelView').then((m) => ({ default: m.ControlPanelView })));
 const LightingView = lazy(() => import('./components/LightingView').then((m) => ({ default: m.LightingView })));
@@ -45,14 +44,14 @@ function loadPinnedTabs(): ActiveTab[] {
 function resolveInitialTab(): ActiveTab {
   const params = new URLSearchParams(window.location.search);
   const v = params.get('view');
-  if (v === 'stand' || v === 'prompter' || v === 'setlist') return 'stage';
+  // 'tracks' was the old Sequence page: the backing tracks now live on the Stage view
+  if (v === 'stand' || v === 'prompter' || v === 'setlist' || v === 'tracks') return 'stage';
   if (v === 'light') return 'lighting';
   if (
     v === 'mixer' ||
     v === 'channel' ||
     v === 'monitor' ||
     v === 'stage' ||
-    v === 'tracks' ||
     v === 'sampler' ||
     v === 'panel' ||
     v === 'lighting' ||
@@ -478,21 +477,6 @@ export const App: React.FC = () => {
           </div>
         }
       >
-        {activeTab === 'tracks' && show && (
-          <SequenceView
-            show={show}
-            onActivateSong={async (song) => {
-              const r = await fetch('/api/show/activate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ activeSongId: song.id }),
-              });
-              const d = await r.json();
-              if (d.show) setShow(d.show);
-            }}
-          />
-        )}
-
         {activeTab === 'sampler' && sampler && (
           <SamplerView
             sampler={sampler}

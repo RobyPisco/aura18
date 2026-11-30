@@ -399,6 +399,8 @@ export interface Song {
   midiCues?: SongMidiCue[];
   /** Sync XR18 Delay FX time to this song's BPM */
   syncDelayBpm?: boolean;
+  /** Spoken announcements mixed with click + cue (mixer channel 5: in-ears only) */
+  announcements?: BackingAnnouncement[];
   /** Backing tracks: when this song ends, the next one in the setlist starts by itself (medley) */
   continueToNext?: boolean;
 }
@@ -549,42 +551,13 @@ export interface SamplerState {
   masterVolume: number;
 }
 
-export interface SequenceStem {
+/** Spoken announcement in the in-ears while the backing tracks play (e.g. "Ritornello") */
+export interface BackingAnnouncement {
   id: string;
-  name: string;
-  color: string;
-  volume: number;
-  muted: boolean;
-  solo: boolean;
-  offsetSec: number;
-  outputGroup: 'main' | 'iem';
-  audioDataUrl?: string;
-}
-
-export interface SequenceCue {
-  id: string;
+  /** Seconds from the start of the backing track */
   timeSec: number;
   text: string;
 }
-
-export interface SequenceCommand {
-  id: string;
-  timeSec: number;
-  label: string;
-  action: 'snapshot' | 'pad' | 'prompter_start' | 'next_song';
-  targetId?: string;
-}
-
-export interface SongSequence {
-  songId: string;
-  durationSec: number;
-  clickEnabled: boolean;
-  countInBars: number;
-  stems: SequenceStem[];
-  cues: SequenceCue[];
-  commands: SequenceCommand[];
-}
-
 export interface AiChangeProposal {
   stripId: string;
   stripName: string;

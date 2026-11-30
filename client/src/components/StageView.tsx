@@ -30,6 +30,7 @@ import { MetronomeTimerPanel } from './MetronomeTimerPanel';
 import { MusicStandView } from './MusicStandView';
 import { SetlistPanel, formatDuration } from './SetlistPanel';
 import { BackingBar, type BackingView } from './BackingBar';
+import { AnnouncementsEditor } from './AnnouncementsEditor';
 import { TeleprompterView } from './TeleprompterView';
 
 type StageSubTab = 'setlist' | 'stand' | 'prompter' | 'metronome';
@@ -534,6 +535,10 @@ export const StageView: React.FC<StageViewProps> = ({
                       Alla fine continua col brano successivo (medley)
                     </label>
                   </div>
+                  <AnnouncementsEditor
+                    value={editingSong.announcements ?? []}
+                    onChange={(announcements) => setEditingSong({ ...editingSong, announcements })}
+                  />
                   <div className="grid grid-cols-3 gap-2">
                     <input
                       value={editingSong.startNote ?? ''}

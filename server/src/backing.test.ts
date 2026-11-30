@@ -248,3 +248,41 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
   assert.equal(show.activeSongId, 'c');
   svc.dispose();
 });
+
+test('Announcements: mixed on the click side only, as loud as the click, never louder', async () => {
+  const { BackingPlayer, OUTPUT_RATE } = await import('./backing/player.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-voice-'));
+  const n = OUTPUT_RATE; // 1 s
+  const click = new Array(n).fill(0);
+  click[100] = 0.2; // click peak 0.2
+  const f = (name: string, s: number[]) => {
+    const p = path.join(dir, name);
+    fs.writeFileSync(p, makeWav([s], OUTPUT_RATE, 32, 3));
+    return p;
+  };
+  const stems = { base: f('b.wav', new Array(n).fill(0)), click: f('c.wav', click) };
+  const voice = { key: 'v1', clips: [{ atSec: 0.5, samples: new Float32Array([0.9, -0.45]) }] };
+  const p = new BackingPlayer(fakeSink());
+  const l = p.load('s', stems, voice);
+  const at = Math.round(0.5 * OUTPUT_RATE);
+  assert.ok(Math.abs(l.pcm[at * 2] - 0.2) < 1e-6, 'voice peak = click peak');
+  assert.ok(Math.abs(l.pcm[(at + 1) * 2] + 0.1) < 1e-6);
+  assert.equal(l.pcm[at * 2 + 1], 0, 'nothing on the backing side (PA)');
+  assert.notEqual(p.load('s', stems, { ...voice, key: 'v2' }), l, 'changed announcements: re-mixed');
+});
+
+test('Announcements are validated and sorted when a song is saved', async () => {
+  const { sanitizeAnnouncements } = await import('./setlistStore.js');
+  const out = sanitizeAnnouncements([
+    { id: 'b', timeSec: 72, text: ' Ritornello ' },
+    { id: 'a', timeSec: 2, text: 'Intro' },
+    { id: 'x', timeSec: -1, text: 'no' },
+    { id: 'y', timeSec: 10, text: '   ' },
+    'spazzatura',
+  ]);
+  assert.deepEqual(out, [
+    { id: 'a', timeSec: 2, text: 'Intro' },
+    { id: 'b', timeSec: 72, text: 'Ritornello' },
+  ]);
+  assert.deepEqual(sanitizeAnnouncements('no'), []);
+});

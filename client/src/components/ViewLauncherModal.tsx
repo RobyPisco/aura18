@@ -48,7 +48,6 @@ export const ALL_VIEWS: ViewMeta[] = [
   { id: 'stage', label: 'Scaletta, Leggio & Gobbo', shortDesc: 'Repertorio, spartiti, note penna, timer', accent: '#fbbf24', Icon: ListMusic, category: 'stage' },
 
   // 4. Show, Basi & Luci
-  { id: 'tracks', label: 'Sequenza & Basi', shortDesc: 'Stem multitraccia, click & cue parlati', accent: '#c084fc', Icon: PlaySquare, category: 'show' },
   { id: 'sampler', label: 'Campionatore Pad', shortDesc: 'Pad 8×8, choke group & banchi brano', accent: '#f472b6', Icon: Grid, category: 'show' },
   { id: 'lighting', label: 'Luci DMX & Palco 3D', shortDesc: 'Art-Net, auto-show musicale & scene', accent: '#facc15', Icon: Sun, category: 'show' },
 ];
