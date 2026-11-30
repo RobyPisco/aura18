@@ -149,7 +149,7 @@ export class DeviceStore {
 
   public update(
     id: string,
-    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'assignedBuses' | 'name' | 'allowedChannels'>>,
+    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'assignedBuses' | 'name' | 'allowedChannels' | 'canControlBacking'>>,
   ): BandDevice | null {
     const dev = this.get(id);
     if (!dev) return null;
@@ -166,6 +166,7 @@ export class DeviceStore {
       dev.assignedBuses = undefined; // single-mix edit from older clients
     }
     if (typeof patch.name === 'string') dev.name = patch.name.trim().slice(0, 40) || dev.name;
+    if (typeof patch.canControlBacking === 'boolean') dev.canControlBacking = patch.canControlBacking;
     if (Array.isArray(patch.allowedChannels)) {
       dev.allowedChannels = patch.allowedChannels.length > 0 ? patch.allowedChannels : undefined;
     }
@@ -196,6 +197,11 @@ export class DeviceStore {
     const role: DeviceRole = device.role;
     if (role === 'admin' || role === 'engineer') return true;
     if (msg.type === 'stage_cue') return true;
+
+    // The singer's phone (or any device allowed) may start/stop the backing tracks
+    if (msg.type === 'backing_play' || msg.type === 'backing_stop' || msg.type === 'backing_rescan') {
+      return device.canControlBacking === true;
+    }
 
     // Every approved device may store its own Monitor layout (keyed server-side by its deviceId)
     if (msg.type === 'set_monitor_layout') return true;

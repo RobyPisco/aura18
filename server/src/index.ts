@@ -26,6 +26,8 @@ import { RecorderStore, RECORDINGS_ROOT } from './recorderStore.js';
 import { MonitorStore } from './monitorStore.js';
 import { SendMuteStore } from './sendMuteStore.js';
 import { ProfileStore, type ProfileIO } from './profileStore.js';
+import { BackingService } from './backing/service.js';
+import { BACKING_DIR } from './paths.js';
 import {
   JoinRateLimiter,
   apiAccessMiddleware,
@@ -97,6 +99,27 @@ const recorderStore = new RecorderStore();
 const monitorStore = new MonitorStore();
 const joinLimiter = new JoinRateLimiter();
 const profileStore = new ProfileStore();
+
+// Backing tracks: played by this server on the mixer's USB outputs 5-6
+const backing = new BackingService({
+  dir: BACKING_DIR,
+  getShow: () => setlistStore.getState(),
+  activateSong: (songId) => activateShow(undefined, songId),
+  mixer: {
+    isLive: () => engine.getState().connection.mode === 'live' && engine.getState().connection.connected,
+    usbReturn: (ch) => engine.getState().channels[ch - 1]?.preamp?.usbReturn ?? null,
+    mainLr: async (ch) => {
+      const v = await engine.queryMixer(`/ch/${String(ch).padStart(2, '0')}/mix/lr`);
+      return typeof v === 'number' ? v : null;
+    },
+  },
+  createSink: async () => {
+    if (process.platform !== 'win32') return null;
+    const { RtAudioSink } = await import('./backing/rtSink.js'); // native component, loaded only here
+    return new RtAudioSink();
+  },
+});
+void backing.init();
 
 /** How profiles read the live setup and restore it (each part notifies the connected apps) */
 const profileIO: ProfileIO = {
@@ -338,59 +361,42 @@ app.delete('/api/show/setlists/:id', (req, res) => {
   res.json({ ok: true, show: setlistStore.getState() });
 });
 
-app.post('/api/show/activate', (req, res) => {
-  const { activeSetlistId, activeSongId } = req.body as {
-    activeSetlistId?: string | null;
-    activeSongId?: string | null;
-  };
+/**
+ * Make a song (and/or setlist) active, with all its automations: XR18 snapshot, delay tempo,
+ * sampler bank, recording marker, stage sync reset, backing tracks prepared.
+ */
+function activateShow(activeSetlistId?: string | null, activeSongId?: string | null) {
   const song = setlistStore.setActive(activeSetlistId, activeSongId);
-
-  // Automatic XR18 triggers when a song is selected!
   if (song) {
     if (song.snapshotId) {
       const snap = snapshotStore.get(song.snapshotId);
       if (snap) {
-        recallSnapshot(snap.state, {
-          fadersMute: true,
-          eq: true,
-          dynamics: true,
-          preamp: false,
-          sends: true,
-          fx: true,
-        });
+        recallSnapshot(snap.state, { fadersMute: true, eq: true, dynamics: true, preamp: false, sends: true, fx: true });
       }
     }
-    if (song.syncDelayBpm && song.bpm > 30) {
-      engine.tapTempo(song.bpm);
-    }
+    if (song.syncDelayBpm && song.bpm > 30) engine.tapTempo(song.bpm);
     if (song.samplerBankId) {
       const updatedSampler = samplerStore.setActiveBank(song.samplerBankId);
       broadcast({ type: 'sampler_updated', sampler: updatedSampler });
     }
-    // Auto-stamp Song Marker in multitrack WAV session if currently recording!
+    // Song marker in the multitrack recording, if recording
     if (recorderStore.getStatus().recording) {
       recorderStore.addMarker(song.title, song.id);
-      broadcast({
-        type: 'recorder_updated',
-        status: recorderStore.getStatus(),
-        sessions: recorderStore.listSessions(),
-      });
+      broadcast({ type: 'recorder_updated', status: recorderStore.getStatus(), sessions: recorderStore.listSessions() });
     }
+    backing.prepare(song.id);
   }
-
   broadcast({ type: 'show_updated', show: setlistStore.getState() });
-  stageLiveSync = {
-    ...stageLiveSync,
-    songId: song?.id ?? null,
-    playing: false,
-    elapsedSec: 0,
-    scrollRatio: 0,
-    updatedAt: Date.now(),
-  };
+  stageLiveSync = { ...stageLiveSync, songId: song?.id ?? null, playing: false, elapsedSec: 0, scrollRatio: 0, updatedAt: Date.now() };
   broadcast({ type: 'stage_sync_updated', sync: stageLiveSync });
+  return song;
+}
+
+app.post('/api/show/activate', (req, res) => {
+  const { activeSetlistId, activeSongId } = req.body as { activeSetlistId?: string | null; activeSongId?: string | null };
+  const song = activateShow(activeSetlistId, activeSongId);
   res.json({ show: setlistStore.getState(), activeSong: song });
 });
-
 // --- Sampler & Multi-Track Sequences ---
 app.get('/api/sampler', (_req, res) => {
   res.json({ sampler: samplerStore.getSampler() });
@@ -771,6 +777,7 @@ function sendInit(ws: WebSocket): void {
   send({ type: 'recorder_updated', status: recorderStore.getStatus(), sessions: recorderStore.listSessions() });
   send({ type: 'monitor_config_updated', config: monitorStore.getState() });
   send({ type: 'session_changes', count: engine.sessionChangeCount });
+  send({ type: 'backing_state', state: backing.getState() });
   const ctx = wsContext.get(ws);
   if (ctx) send(undoStatusFor(ctx));
 }
@@ -820,6 +827,21 @@ engine.on('meters', (data) => {
 });
 engine.on('discovered', (mixers) => {
   broadcast({ type: 'discovered', mixers });
+});
+backing.on('state', (state) => {
+  broadcast({ type: 'backing_state', state });
+  // Lyrics follow the backing track: the teleprompter/stand clock is the playback position
+  const playing = state.status === 'playing';
+  if (playing || stageLiveSync.playing) {
+    stageLiveSync = {
+      ...stageLiveSync,
+      songId: state.songId ?? stageLiveSync.songId,
+      playing,
+      elapsedSec: state.positionSec,
+      updatedAt: state.measuredAt,
+    };
+    broadcast({ type: 'stage_sync_updated', sync: stageLiveSync });
+  }
 });
 engine.on('undo_changed', () => {
   for (const client of wss.clients) {
@@ -899,6 +921,15 @@ wss.on('connection', (ws, req) => {
           if (monitorStore.setBusConfig(msg.busIndex, msg.patch)) {
             broadcast({ type: 'monitor_config_updated', config: monitorStore.getState() });
           }
+          break;
+        case 'backing_play':
+          void backing.play(msg.songId, msg.force === true);
+          break;
+        case 'backing_stop':
+          backing.stop();
+          break;
+        case 'backing_rescan':
+          backing.rescan();
           break;
         case 'save_monitor_template':
           if (monitorStore.saveTemplate(msg.template)) {

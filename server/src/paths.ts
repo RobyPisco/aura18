@@ -14,6 +14,13 @@ export const DATA_DIR = process.env.AURA18_DATA_DIR || path.resolve(__dirname, '
 /** Multitrack recordings (installed: Documents\AURA 18\Registrazioni) */
 export const RECORDINGS_DIR = process.env.AURA18_RECORDINGS_DIR || path.resolve(__dirname, '../../../recordings');
 
+/**
+ * Backing tracks exported from Reaper: "<Titolo> - base.wav", "<Titolo> - click.wav",
+ * "<Titolo> - cue.wav" (installed: Documents\AURA 18\Basi, set by the launcher).
+ */
+export const BACKING_DIR =
+  process.env.AURA18_BACKING_DIR || path.join(process.env.USERPROFILE || process.env.HOME || '.', 'Documents', 'AURA 18', 'Basi');
+
 /** Crash-safe autosave of the mixer state */
 export const AUTOSAVE_FILE = process.env.AURA18_DATA_DIR
   ? path.join(DATA_DIR, 'autosave-latest.json')

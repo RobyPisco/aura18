@@ -129,6 +129,29 @@ export class MixerEngine extends EventEmitter {
     return this.state;
   }
 
+  /**
+   * Ask the XR18 one value directly (e.g. "/ch/05/mix/lr", which AURA does not track).
+   * Resolves null if not connected or no answer within the timeout.
+   */
+  public queryMixer(address: string, timeoutMs = 800): Promise<number | string | null> {
+    if (this.state.connection.mode !== 'live' || !this.state.connection.connected) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const onOsc = (msg: OscMessage) => {
+        if (msg.address !== address) return;
+        clearTimeout(timer);
+        this.oscClient.off('osc', onOsc);
+        const a = msg.args[0];
+        resolve(a && (a.type === 'i' || a.type === 'f' || a.type === 's') ? (a.value as number | string) : null);
+      };
+      const timer = setTimeout(() => {
+        this.oscClient.off('osc', onOsc);
+        resolve(null);
+      }, timeoutMs);
+      this.oscClient.on('osc', onOsc);
+      this.oscClient.send(address);
+    });
+  }
+
   /** OSC packets waiting to be sent to the XR18 (connection health) */
   public get oscPending(): number {
     return this.oscClient.pendingSends;

@@ -346,6 +346,8 @@ export interface BandDevice {
   assignedBus?: number;
   /** All the mixes this device may control when role === 'monitor_bus' (e.g. one person running two IEM mixes) */
   assignedBuses?: number[];
+  /** May start/stop the backing tracks (e.g. the singer's phone) */
+  canControlBacking?: boolean;
   /** Optional list of stripIds chosen by Admin for this musician (undefined/empty = all) */
   allowedChannels?: string[];
   createdAt: number;
@@ -397,6 +399,8 @@ export interface Song {
   midiCues?: SongMidiCue[];
   /** Sync XR18 Delay FX time to this song's BPM */
   syncDelayBpm?: boolean;
+  /** Backing tracks: when this song ends, the next one in the setlist starts by itself (medley) */
+  continueToNext?: boolean;
 }
 
 export interface MidiDeviceProfile {
@@ -708,6 +712,28 @@ export interface MonitorConfigState {
   layouts: Record<string, Record<string, MonitorLayout>>;
 }
 
+/** Backing-track player as seen by the apps */
+export interface BackingState {
+  /** False when the audio component could not be loaded on this computer */
+  supported: boolean;
+  /** The mixer's USB sound card (OUT 5-6) is present */
+  outputAvailable: boolean;
+  status: 'idle' | 'loading' | 'ready' | 'playing' | 'error';
+  songId: string | null;
+  durationSec: number;
+  positionSec: number;
+  /** Server time when positionSec was measured (apps interpolate from it) */
+  measuredAt: number;
+  message: string | null;
+  /** Problems to fix before playing (e.g. click going to the PA) */
+  warnings: string[];
+  /** songId -> which stems are in the backing folder */
+  library: Record<string, { base: boolean; click: boolean; cue: boolean }>;
+  /** WAV files whose title matches no song */
+  unmatched: string[];
+  folder: string;
+}
+
 /** Parts of a profile that can be restored independently */
 export interface ProfileParts {
   /** Whole mixer: channels, EQ, dynamics, sends, effects, routing */
@@ -815,7 +841,11 @@ export type ClientWsMessage =
    * Engineer: assign a template to a bus (null = none). With `apply`, its starting mix is
    * written to the mixer and the musicians' personal layouts on that bus are reset.
    */
-  | { type: 'assign_monitor_template'; busIndex: number; templateId: string | null; apply: boolean };
+  | { type: 'assign_monitor_template'; busIndex: number; templateId: string | null; apply: boolean }
+  /** Backing tracks: play a song (default: the active one). orce = play despite warnings */
+  | { type: 'backing_play'; songId?: string; force?: boolean }
+  | { type: 'backing_stop' }
+  | { type: 'backing_rescan' };
 
 /** Server -> Client WebSocket messages */
 export type ServerWsMessage =
@@ -840,4 +870,5 @@ export type ServerWsMessage =
   /** How many values AURA changed since the reference point (for "Ripristina tutto") */
   | { type: 'session_changes'; count: number }
   /** Your own changes that "Annulla" can undo, and what the next one would undo */
-  | { type: 'undo_status'; count: number; label: string | null };
+  | { type: 'undo_status'; count: number; label: string | null }
+  | { type: 'backing_state'; state: BackingState };

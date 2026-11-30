@@ -11,6 +11,7 @@
   "dependencies": {
     "@aura18/shared": "*",
     "@google/genai": "^3.6.1",
+    "audify": "^1.10.1",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "qrcode": "^1.5.4",
