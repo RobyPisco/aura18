@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AuthConfig, BandDevice, ClientWsMessage, DeviceRole, MonitorBusRules } from '@aura18/shared';
+import { deviceBuses } from '@aura18/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '../../data');
@@ -147,13 +148,22 @@ export class DeviceStore {
 
   public update(
     id: string,
-    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'name' | 'allowedChannels'>>,
+    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'assignedBuses' | 'name' | 'allowedChannels'>>,
   ): BandDevice | null {
     const dev = this.get(id);
     if (!dev) return null;
     if (patch.status && ['pending', 'approved', 'rejected'].includes(patch.status)) dev.status = patch.status;
     if (patch.role && ['admin', 'engineer', 'monitor_all', 'monitor_bus'].includes(patch.role)) dev.role = patch.role;
     if (Number.isInteger(patch.assignedBus) && patch.assignedBus! >= 0 && patch.assignedBus! <= 5) dev.assignedBus = patch.assignedBus;
+    if (Array.isArray(patch.assignedBuses)) {
+      const buses = [...new Set(patch.assignedBuses.filter((b) => Number.isInteger(b) && b >= 0 && b <= 5))].sort((a, b) => a - b);
+      if (buses.length) {
+        dev.assignedBuses = buses;
+        dev.assignedBus = buses[0];
+      }
+    } else if (Number.isInteger(patch.assignedBus)) {
+      dev.assignedBuses = undefined; // single-mix edit from older clients
+    }
     if (typeof patch.name === 'string') dev.name = patch.name.trim().slice(0, 40) || dev.name;
     if (Array.isArray(patch.allowedChannels)) {
       dev.allowedChannels = patch.allowedChannels.length > 0 ? patch.allowedChannels : undefined;
@@ -189,13 +199,14 @@ export class DeviceStore {
     // Every approved device may store its own Monitor layout (keyed server-side by its deviceId)
     if (msg.type === 'set_monitor_layout') return true;
 
-    const allowedBusIdx = role === 'monitor_all' ? null : (device.assignedBus ?? 0);
+    // Mixes this device may control (null = all six)
+    const buses = deviceBuses(device);
+    const busAllowed = (idx: number) => buses === null || buses.includes(idx);
 
     // Personal Solo was removed from the musicians' UI: a musician may only RELEASE a Solo
     // still active on their own bus (e.g. restored after a restart), never start one.
     if (msg.type === 'monitor_solo') {
-      const busOk = allowedBusIdx === null || msg.busIndex === allowedBusIdx;
-      return busOk && msg.stripId === null;
+      return busAllowed(msg.busIndex) && msg.stripId === null;
     }
 
     // Monitor roles: only allow send levels/mutes/pan to allowed bus(es) and bus master fader/mute
@@ -204,16 +215,15 @@ export class DeviceStore {
     const busMatch = /^bus\/([1-6])$/.exec(msg.stripId);
     if (busMatch) {
       const idx = Number(busMatch[1]) - 1;
-      const busAllowed = allowedBusIdx === null || idx === allowedBusIdx;
       const masterOk = rulesFor(idx)?.canMaster ?? true;
-      return busAllowed && masterOk && (msg.path === 'fader' || msg.path === 'on');
+      return busAllowed(idx) && masterOk && (msg.path === 'fader' || msg.path === 'on');
     }
 
     // Allow Channel / Aux / FX Return sends to allowed bus(es)
     const sendMatch = /^sends\.([0-5])\.(level|on|pan)$/.exec(msg.path);
     if (sendMatch) {
       const idx = Number(sendMatch[1]);
-      const busOk = allowedBusIdx === null || idx === allowedBusIdx;
+      const busOk = busAllowed(idx);
       const chOk = !device.allowedChannels?.length || device.allowedChannels.includes(msg.stripId);
       const editable = rulesFor(idx)?.editable;
       const templateOk = !editable || editable.includes(msg.stripId);

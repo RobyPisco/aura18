@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Headphones } from 'lucide-react';
 import type { LightingState, StageCueMessage } from '@aura18/shared';
+import { deviceBuses } from '@aura18/shared';
 import { useMixerStore } from './hooks/useMixerStore';
 import { TopBar, type ActiveTab } from './components/TopBar';
 import { ViewLauncherModal } from './components/ViewLauncherModal';
@@ -314,7 +315,7 @@ export const App: React.FC = () => {
             monitorConfig={monitorConfig}
             onMonitorSolo={setMonitorSolo}
             onSetLayout={setMonitorLayout}
-            lockedBusIndex={myDevice.role === 'monitor_bus' ? (myDevice.assignedBus ?? 0) : undefined}
+            allowedBuses={deviceBuses(myDevice) ?? undefined}
             allowedChannels={myDevice.allowedChannels}
             deviceName={myDevice.name}
             onOpenStage={show ? () => setMusicianTab('stage') : undefined}

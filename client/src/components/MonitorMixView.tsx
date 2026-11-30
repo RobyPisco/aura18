@@ -79,8 +79,8 @@ interface MonitorMixViewProps {
   onSaveTemplate?: (t: MonitorTemplate) => void;
   onDeleteTemplate?: (id: string) => void;
   onAssignTemplate?: (busIndex: number, templateId: string | null, apply: boolean) => void;
-  /** If set, locks the musician to this single Bus (0..5). Undefined = can switch any bus */
-  lockedBusIndex?: number;
+  /** Mixes (bus 0..5) this device may control. One = locked to it; undefined = all six */
+  allowedBuses?: number[];
   /** Optional channel whitelist set by Admin for this musician */
   allowedChannels?: string[];
   deviceName?: string;
@@ -102,14 +102,15 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
   onSaveTemplate,
   onDeleteTemplate,
   onAssignTemplate,
-  lockedBusIndex,
+  allowedBuses,
   allowedChannels,
   deviceName,
   onOpenStage,
   subscribeMeters,
   onChangeParam,
 }) => {
-  const [busIdx, setBusIdx] = useState<number>(lockedBusIndex ?? 0);
+  const [busIdx, setBusIdx] = useState<number>(allowedBuses?.[0] ?? 0);
+  const busChoices = allowedBuses ?? state.buses.map((_, i) => i);
   const [meters, setMeters] = useState<MeterFrame | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -119,8 +120,9 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
   const wide = useMediaQuery(WIDE_SCREEN);
 
   useEffect(() => {
-    if (lockedBusIndex !== undefined) setBusIdx(lockedBusIndex);
-  }, [lockedBusIndex]);
+    // If the engineer changes this device's mixes, stay on one it may still control
+    if (allowedBuses?.length && !allowedBuses.includes(busIdx)) setBusIdx(allowedBuses[0]);
+  }, [allowedBuses, busIdx]);
 
   useEffect(() => subscribeMeters(setMeters), [subscribeMeters]);
 
@@ -311,7 +313,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
 
   const title = (
     <>
-      {lockedBusIndex === undefined ? (
+      {busChoices.length > 1 ? (
         <select
           value={busIdx}
           onChange={(e) => setBusIdx(Number(e.target.value))}
@@ -319,9 +321,9 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
           className="max-w-full bg-transparent text-[19px] font-semibold leading-tight truncate cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded"
           style={{ color: C.text }}
         >
-          {state.buses.map((b, i) => (
-            <option key={b.id} value={i} style={{ background: C.surface }}>
-              {b.name?.trim() || `Bus ${i + 1}`}
+          {busChoices.map((i) => (
+            <option key={i} value={i} style={{ background: C.surface }}>
+              {state.buses[i]?.name?.trim() || `Bus ${i + 1}`}
             </option>
           ))}
         </select>

@@ -1,5 +1,15 @@
 import { dbToFader, faderToDb } from './xr18Math.js';
-import type { MonitorBusRules, MonitorConfigState } from './types.js';
+import type { BandDevice, MonitorBusRules, MonitorConfigState } from './types.js';
+
+/**
+ * Monitor mixes (bus indexes 0..5) a device may control. null = all six (monitor_all, engineer,
+ * admin). Devices configured before multi-mix support keep their single assignedBus.
+ */
+export function deviceBuses(device: Pick<BandDevice, 'role' | 'assignedBus' | 'assignedBuses'> | null | undefined): number[] | null {
+  if (!device || device.role !== 'monitor_bus') return null;
+  const list = (device.assignedBuses ?? []).filter((b) => Number.isInteger(b) && b >= 0 && b <= 5);
+  return list.length ? [...new Set(list)].sort((a, b) => a - b) : [device.assignedBus ?? 0];
+}
 
 /**
  * What musicians may see and touch on a Monitor Bus, from its assigned IEM template.

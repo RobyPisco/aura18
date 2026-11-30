@@ -340,8 +340,10 @@ export interface BandDevice {
   name: string;
   status: 'pending' | 'approved' | 'rejected';
   role: DeviceRole;
-  /** 0..5 for Bus 1..6 when role === 'monitor_bus' */
+  /** 0..5 for Bus 1..6 when role === 'monitor_bus' (first assigned mix) */
   assignedBus?: number;
+  /** All the mixes this device may control when role === 'monitor_bus' (e.g. one person running two IEM mixes) */
+  assignedBuses?: number[];
   /** Optional list of stripIds chosen by Admin for this musician (undefined/empty = all) */
   allowedChannels?: string[];
   createdAt: number;

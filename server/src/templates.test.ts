@@ -93,3 +93,27 @@ test('Applying a template writes its starting mix to the bus', () => {
   assert.equal(st.channels[1].sends![0].level, ch2Before, 'sources not in the template untouched');
   assert.equal(st.channels[9].sends![1].level, ch10OtherBusBefore, 'other buses untouched');
 });
+
+test('More mixes on one phone: a musician controls exactly the mixes assigned', async () => {
+  const { deviceBuses } = await import('@aura18/shared');
+  const ds = new DeviceStore(tmp('devices.json'));
+  const r = ds.registerOrRejoin('dev-two00001', 'Tastiere', '1818');
+  assert.ok(r.ok);
+  ds.update('dev-two00001', { status: 'approved', role: 'monitor_bus', assignedBuses: [4, 1, 4, 9] });
+  const dev = ds.get('dev-two00001')!;
+  assert.deepEqual(deviceBuses(dev), [1, 4], 'deduplicated, sorted, invalid bus dropped');
+  assert.equal(dev.assignedBus, 1);
+  const send = (bus: number) => ds.canExecute(false, dev, { type: 'set_param', stripId: 'ch/02', path: `sends.${bus}.level`, value: 0.5 });
+  assert.equal(send(1), true);
+  assert.equal(send(4), true);
+  assert.equal(send(0), false);
+  assert.equal(ds.canExecute(false, dev, { type: 'set_param', stripId: 'bus/5', path: 'fader', value: 0.5 }), true);
+  assert.equal(ds.canExecute(false, dev, { type: 'set_param', stripId: 'bus/6', path: 'fader', value: 0.5 }), false);
+
+  // Older devices with a single assigned bus keep working
+  assert.deepEqual(deviceBuses({ role: 'monitor_bus', assignedBus: 3 }), [3]);
+  assert.equal(deviceBuses({ role: 'monitor_all' }), null);
+  // An empty list is ignored (a device always keeps at least one mix)
+  ds.update('dev-two00001', { assignedBuses: [] });
+  assert.deepEqual(deviceBuses(ds.get('dev-two00001')), [1, 4]);
+});

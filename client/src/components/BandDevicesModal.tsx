@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Users, Check, Ban, Trash2, QrCode, Lock, Smartphone } from 'lucide-react';
 import type { AuthConfig, BandDevice, DeviceRole, MixerState } from '@aura18/shared';
+import { deviceBuses } from '@aura18/shared';
 
 interface BandDevicesModalProps {
   open: boolean;
@@ -42,7 +43,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
 
   const updateDevice = async (
     id: string,
-    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'allowedChannels'>>,
+    patch: Partial<Pick<BandDevice, 'status' | 'role' | 'assignedBus' | 'assignedBuses' | 'allowedChannels'>>,
   ) => {
     const r = await fetch(`/api/devices/${id}`, {
       method: 'PATCH',
@@ -240,26 +241,38 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                         }
                         className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-slate-200"
                       >
-                        <option value="monitor_bus">Solo 1 Bus Monitor</option>
-                        <option value="monitor_all">Tutti i 6 Bus Monitor</option>
+                        <option value="monitor_bus">Musicista: mix scelti</option>
+                        <option value="monitor_all">Musicista: tutti i mix</option>
                         <option value="engineer">Fonico (Tutto il Mixer)</option>
                         <option value="admin">Admin (Mixer + Dispositivi)</option>
                       </select>
 
                       {dev.role === 'monitor_bus' && (
-                        <select
-                          value={dev.assignedBus ?? 0}
-                          onChange={(e) =>
-                            updateDevice(dev.id, { assignedBus: Number(e.target.value) })
-                          }
-                          className="h-8 px-2 rounded-lg bg-[#070a10] border border-emerald-400/40 text-xs font-semibold text-emerald-300"
-                        >
-                          {state.buses.map((b, idx) => (
-                            <option key={b.id} value={idx}>
-                              Bus {idx + 1} · {b.name}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={`Mix di ${dev.name}`}>
+                          {state.buses.map((b, idx) => {
+                            const mine = deviceBuses(dev) ?? [];
+                            const on = mine.includes(idx);
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                aria-pressed={on}
+                                title={on && mine.length === 1 ? 'Almeno un mix deve restare assegnato' : undefined}
+                                onClick={() => {
+                                  const next = on ? mine.filter((x) => x !== idx) : [...mine, idx];
+                                  if (next.length) updateDevice(dev.id, { assignedBuses: next });
+                                }}
+                                className={`h-8 px-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                                  on
+                                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                    : 'bg-[#070a10] border-white/10 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                {b.name?.trim() || `Bus ${idx + 1}`}
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
 
                       {(dev.role === 'monitor_bus' || dev.role === 'monitor_all') && (
