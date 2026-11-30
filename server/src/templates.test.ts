@@ -167,3 +167,28 @@ test('Ripristina tutto also undoes a snapshot/profile recall', () => {
   assert.equal(e.getState().channels[4].fader, before.channels[4].fader);
   assert.equal(e.getState().channels[4].sends![2].level, before.channels[4].sends![2].level);
 });
+
+test('Annulla: everyone undoes only their own changes, with a readable description', () => {
+  const e = new MixerEngine();
+  const st = () => e.getState();
+  const kick0 = st().channels[0].fader;
+  const send0 = st().channels[1].sends![0].level;
+  e.undoOwner = 'pc:main';
+  e.setParam('ch/01', 'fader', 0.2);
+  e.undoOwner = 'dev:voce';
+  e.setParam('ch/02', 'sends.0.level', 0.3); // a musician, afterwards
+  e.undoOwner = 'system';
+
+  assert.deepEqual(e.undoInfo('pc:main'), { count: 1, label: `${st().channels[0].name}: volume` });
+  assert.equal(e.undoInfo('dev:voce').label, `${st().channels[1].name}: invio a ${st().buses[0].name}`);
+
+  e.undo('pc:main'); // the engineer's undo must NOT touch the musician's later change
+  assert.equal(st().channels[0].fader, kick0);
+  assert.equal(st().channels[1].sends![0].level, 0.3);
+  assert.equal(e.undoInfo('pc:main').count, 0);
+  assert.equal(e.undoInfo('dev:voce').count, 1);
+
+  e.undo('dev:voce');
+  assert.equal(st().channels[1].sends![0].level, send0);
+  e.undo('dev:voce'); // nothing left: no-op
+});

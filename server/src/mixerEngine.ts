@@ -29,6 +29,44 @@ import type { OscMessage } from './xr18/oscCodec.js';
 import { detectLinkToIp } from './netLink.js';
 import type { SendMutePersistence } from './sendMuteStore.js';
 
+/** Human description of a change, shown on the "Annulla" button ("Kick: invio a Voce 1") */
+export function describeChange(state: MixerState, strip: { name?: string; id: string }, path: string): string {
+  const who = strip.name?.trim() || strip.id;
+  const busName = (n: number) => (n < 6 ? state.buses[n]?.name?.trim() || `Bus ${n + 1}` : `FX ${n - 5}`);
+  const send = /^sends\.(\d+)\.(level|on|pan|tap)$/.exec(path);
+  if (send) {
+    const to = busName(Number(send[1]));
+    const what = { level: 'invio a', on: 'mute verso', pan: 'pan verso', tap: 'prelievo verso' }[send[2] as 'level'];
+    return `${who}: ${what} ${to}`;
+  }
+  const first = path.split('.')[0];
+  const simple: Record<string, string> = {
+    fader: 'volume',
+    on: 'mute',
+    pan: 'pan',
+    name: 'nome',
+    color: 'colore',
+    customColor: 'colore',
+    icon: 'icona',
+    eq: 'equalizzatore',
+    gate: 'gate',
+    dyn: 'compressore',
+    muteGroups: 'gruppi di mute',
+    dcaGroups: 'DCA',
+    solo: 'solo',
+    stereoLink: 'collegamento stereo',
+    automixGroup: 'automix',
+    automixWeight: 'automix',
+  };
+  if (path === 'preamp.gain') return `${who}: guadagno`;
+  if (path === 'preamp.phantom') return `${who}: alimentazione 48V`;
+  if (path === 'preamp.invert') return `${who}: inversione di fase`;
+  if (path.startsWith('preamp.hpf')) return `${who}: filtro passa-alto`;
+  if (path.startsWith('eq.geq')) return `${who}: equalizzatore grafico`;
+  if (path.startsWith('insert')) return `${who}: insert effetto`;
+  return `${who}: ${simple[first] ?? path}`;
+}
+
 export class MixerEngine extends EventEmitter {
   private state: MixerState;
   private baseline: MixerState;
@@ -196,23 +234,26 @@ export class MixerEngine extends EventEmitter {
     this.recordChange(stripId, path, prevValue, value);
 
     if (recordUndo) {
+      const owner = this.undoOwner;
       const last = this.undoStack[this.undoStack.length - 1];
-      // Coalesce continuous drags on the same parameter within 900ms
-      if (last && last.stripId === stripId && last.path === path && Date.now() - last.ts < 900) {
+      // Coalesce continuous drags on the same parameter (same person) within 900ms
+      if (last && last.owner === owner && last.stripId === stripId && last.path === path && Date.now() - last.ts < 900) {
         last.nextValue = value;
         last.ts = Date.now();
       } else {
         this.undoStack.push({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           ts: Date.now(),
-          label: label ?? `${strip.name} ${path}`,
+          label: label?.startsWith('Modello ') ? `${describeChange(this.state, strip, path)} (${label})` : describeChange(this.state, strip, path),
           stripId,
           path,
           prevValue,
           nextValue: value,
+          owner,
         });
-        if (this.undoStack.length > 200) this.undoStack.shift();
+        if (this.undoStack.length > 400) this.undoStack.shift();
       }
+      this.emitUndoSoon();
     }
 
     if (this.state.connection.mode === 'live' && !this.applyingIncoming) {
@@ -1140,10 +1181,43 @@ export class MixerEngine extends EventEmitter {
     this.emit('full_state', this.state, this.undoStack.length);
   }
 
-  public undo(): void {
-    const entry = this.undoStack.pop();
+  /**
+   * Who is making the current changes (set by the server around each client command), so that
+   * "Annulla" undoes only your own changes and never a musician's (or vice versa).
+   */
+  public undoOwner = 'system';
+  private undoTimer: NodeJS.Timeout | null = null;
+
+  private emitUndoSoon(): void {
+    if (this.undoTimer) return;
+    this.undoTimer = setTimeout(() => {
+      this.undoTimer = null;
+      this.emit('undo_changed');
+    }, 120);
+  }
+
+  /** How many own changes can be undone, and what the next "Annulla" would undo */
+  public undoInfo(owner: string): { count: number; label: string | null } {
+    let count = 0;
+    let label: string | null = null;
+    for (let i = this.undoStack.length - 1; i >= 0; i--) {
+      if (this.undoStack[i].owner !== owner) continue;
+      if (label === null) label = this.undoStack[i].label;
+      count++;
+    }
+    return { count, label };
+  }
+
+  /** Undo the last change made by `owner` (default: whoever is acting now) */
+  public undo(owner: string = this.undoOwner): void {
+    let i = this.undoStack.length - 1;
+    while (i >= 0 && this.undoStack[i].owner !== owner) i--;
+    if (i < 0) return;
+    const [entry] = this.undoStack.splice(i, 1);
+    this.emitUndoSoon();
     if (!entry) return;
     this.setParam(entry.stripId, entry.path, entry.prevValue, undefined, false);
+    this.scheduleReadbackFor(entry.stripId, entry.path);
   }
 
   // ---------------------------------------------------------------------------

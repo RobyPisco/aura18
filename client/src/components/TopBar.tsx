@@ -53,6 +53,8 @@ interface TopBarProps {
   soloLevel?: number;
   soloConfig?: { chMode: 'pfl' | 'afl'; busMode: 'pfl' | 'afl'; dim: boolean; mono: boolean };
   undoCount: number;
+  /** What the next "Annulla" would undo (own changes only) */
+  undoLabel: string | null;
   pendingDevicesCount: number;
   canManageDevices: boolean;
   selectedChannelName: string;
@@ -93,6 +95,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   soloLevel = 0.75,
   soloConfig,
   undoCount,
+  undoLabel,
   pendingDevicesCount,
   canManageDevices,
   selectedChannelName,
@@ -340,12 +343,18 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onUndo}
           disabled={undoCount === 0}
-          className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg sm:rounded-xl bg-[#121826] border border-white/10 text-xs text-slate-300 hover:text-white disabled:opacity-30 flex items-center gap-1 cursor-pointer"
-          title="Annulla ultima modifica"
+          className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg sm:rounded-xl bg-[#121826] border border-white/10 text-xs text-slate-300 hover:text-white disabled:opacity-30 flex items-center gap-1 cursor-pointer max-w-[230px]"
+          title={
+            undoLabel
+              ? `Annulla: ${undoLabel}\n(solo le tue modifiche, ne puoi annullare ancora ${undoCount})`
+              : 'Niente da annullare'
+          }
+          aria-label={undoLabel ? `Annulla: ${undoLabel}` : 'Niente da annullare'}
         >
-          <Undo2 className="w-3.5 h-3.5" />
+          <Undo2 className="w-3.5 h-3.5 shrink-0" />
+          {undoLabel && <span className="hidden 2xl:inline truncate text-[11px]">{undoLabel}</span>}
           {undoCount > 0 && (
-            <span className="text-[10px] font-mono-num text-cyan-300">{undoCount}</span>
+            <span className="text-[10px] font-mono-num text-cyan-300 shrink-0">{undoCount}</span>
           )}
         </button>
 

@@ -126,6 +126,7 @@ export const App: React.FC = () => {
     state,
     wsConnected,
     undoCount,
+    undoLabel,
     discovered,
     subscribeMeters,
     setParam,
@@ -371,6 +372,7 @@ export const App: React.FC = () => {
         soloLevel={state.soloLevel}
         soloConfig={state.soloConfig}
         undoCount={undoCount}
+        undoLabel={undoLabel}
         pendingDevicesCount={pendingDevicesCount}
         canManageDevices={canManageDevices}
         selectedChannelName={selectedStrip.name}

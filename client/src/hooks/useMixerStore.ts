@@ -79,7 +79,9 @@ export function useMixerStore() {
   const [deviceId] = useState<string>(getOrCreateDeviceId);
   const [state, setState] = useState<MixerState | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  /** Own changes that "Annulla" can undo (never other devices' ones) */
   const [undoCount, setUndoCount] = useState(0);
+  const [undoLabel, setUndoLabel] = useState<string | null>(null);
   const [discovered, setDiscovered] = useState<DiscoveredMixer[]>([]);
   const [pendingDevicesCount, setPendingDevicesCount] = useState(0);
   const [show, setShow] = useState<ShowState | null>(null);
@@ -146,9 +148,7 @@ export function useMixerStore() {
           const msg = JSON.parse(ev.data) as ServerWsMessage;
           if (msg.type === 'full_state') {
             setState(msg.state);
-            setUndoCount(msg.undoCount);
           } else if (msg.type === 'param_updated') {
-            setUndoCount(msg.undoCount);
             setState((prev) => (prev ? applyLocalPath(prev, msg.stripId, msg.path, msg.value) : prev));
           } else if (msg.type === 'mute_group_updated') {
             setState((prev) => {
@@ -197,6 +197,9 @@ export function useMixerStore() {
             setRecordingSessions(msg.sessions);
           } else if (msg.type === 'monitor_config_updated') {
             setMonitorConfig(msg.config);
+          } else if (msg.type === 'undo_status') {
+            setUndoCount(msg.count);
+            setUndoLabel(msg.label);
           } else if (msg.type === 'session_changes') {
             setSessionChanges(msg.count);
           } else if (msg.type === 'monitor_solo_updated') {
@@ -425,6 +428,7 @@ export function useMixerStore() {
     state,
     wsConnected,
     undoCount,
+    undoLabel,
     discovered,
     metersRef,
     subscribeMeters,

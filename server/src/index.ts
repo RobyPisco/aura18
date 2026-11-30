@@ -695,6 +695,10 @@ interface WsContext {
   /** Receives mixer/show data: main PC or an approved device */
   authorized: boolean;
 }
+
+/** Whose changes these are, for "Annulla": each browser on the main PC, or each device */
+const undoOwnerOf = (ctx: WsContext) => (ctx.deviceId ? `dev:${ctx.deviceId}` : `pc:${ctx.clientDeviceId}`);
+const undoStatusFor = (ctx: WsContext): ServerWsMessage => ({ type: 'undo_status', ...engine.undoInfo(undoOwnerOf(ctx)) });
 const wsContext = new WeakMap<WebSocket, WsContext>();
 
 const ctxDevice = (ctx: WsContext) => (ctx.deviceId ? deviceStore.get(ctx.deviceId) : undefined);
@@ -734,6 +738,8 @@ function sendInit(ws: WebSocket): void {
   send({ type: 'recorder_updated', status: recorderStore.getStatus(), sessions: recorderStore.listSessions() });
   send({ type: 'monitor_config_updated', config: monitorStore.getState() });
   send({ type: 'session_changes', count: engine.sessionChangeCount });
+  const ctx = wsContext.get(ws);
+  if (ctx) send(undoStatusFor(ctx));
 }
 
 /**
@@ -781,6 +787,12 @@ engine.on('meters', (data) => {
 });
 engine.on('discovered', (mixers) => {
   broadcast({ type: 'discovered', mixers });
+});
+engine.on('undo_changed', () => {
+  for (const client of wss.clients) {
+    const ctx = wsContext.get(client);
+    if (ctx?.authorized && client.readyState === WebSocket.OPEN) client.send(JSON.stringify(undoStatusFor(ctx)));
+  }
 });
 engine.on('session_changes', (count) => {
   broadcast({ type: 'session_changes', count });
@@ -835,6 +847,9 @@ wss.on('connection', (ws, req) => {
       if (!deviceStore.canExecute(isLocal, dev, msg, (b) => monitorStore.getBusRules(b))) {
         return;
       }
+      // Every change made by this command belongs to this browser/device (for "Annulla")
+      engine.undoOwner = undoOwnerOf(ctx);
+      try {
       switch (msg.type) {
         case 'set_param':
           if (!engine.interceptMonitorSoloSendOn(msg.stripId, msg.path, msg.value)) {
@@ -937,7 +952,7 @@ wss.on('connection', (ws, req) => {
           engine.discoverMixers();
           break;
         case 'undo':
-          engine.undo();
+          engine.undo(undoOwnerOf(ctx));
           break;
         case 'reset_all':
           engine.resetAll();
@@ -992,6 +1007,9 @@ wss.on('connection', (ws, req) => {
           broadcast({ type: 'stage_cue_fired', cue });
           break;
         }
+      }
+      } finally {
+        engine.undoOwner = 'system';
       }
     } catch {
       // Ignore malformed JSON

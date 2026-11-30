@@ -331,6 +331,8 @@ export interface UndoEntry {
   path: string;
   prevValue: unknown;
   nextValue: unknown;
+  /** Who made the change (main PC or a device): "Annulla" only undoes your own */
+  owner?: string;
 }
 
 export type DeviceRole = 'admin' | 'engineer' | 'monitor_all' | 'monitor_bus';
@@ -821,4 +823,6 @@ export type ServerWsMessage =
   | { type: 'monitor_config_updated'; config: MonitorConfigState }
   | { type: 'monitor_solo_updated'; monitorSolo: Array<MonitorSoloState | null> }
   /** How many values AURA changed since the reference point (for "Ripristina tutto") */
-  | { type: 'session_changes'; count: number };
+  | { type: 'session_changes'; count: number }
+  /** Your own changes that "Annulla" can undo, and what the next one would undo */
+  | { type: 'undo_status'; count: number; label: string | null };
