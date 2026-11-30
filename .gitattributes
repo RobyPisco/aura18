@@ -4,3 +4,5 @@
 *.png binary
 *.jpg binary
 *.ico binary
+*.vbs text eol=crlf
+*.iss text eol=crlf
