@@ -1,0 +1,19 @@
+{
+  "name": "AURA 18 · XR18 Live Suite",
+  "short_name": "AURA 18",
+  "description": "Console Live Pro-Audio, Monitor Mix, Leggio, Campionatore e Luci per Behringer XR18",
+  "start_url": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "/aura18-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

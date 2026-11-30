@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: #090b10;
+    color: #e2e8f0;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  /* Compact smartphone mode (portrait & landscape, Mixing Station / Bandimo style) */
+  @media (max-height: 520px) {
+    .hide-short-screen {
+      display: none !important;
+    }
+  }
+  @media (max-width: 920px) and (pointer: coarse), (max-height: 520px) {
+    .fader-db-scale {
+      display: none !important;
+    }
+    .fader-track-box {
+      width: 28px !important;
+    }
+    .fader-cap-box {
+      width: 26px !important;
+      height: 26px !important;
+    }
+    .fader-cap-line {
+      width: 18px !important;
+    }
+    .mobile-strip {
+      min-width: 54px !important;
+      max-width: 92px !important;
+      padding: 4px !important;
+      gap: 4px !important;
+    }
+  }
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom sleek console scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0e14;
+}
+::-webkit-scrollbar-thumb {
+  background: #232a3b;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Console hardware metallic fader cap */
+.fader-cap {
+  background: linear-gradient(
+    180deg,
+    #4b5568 0%,
+    #2d3544 18%,
+    #1c222e 46%,
+    #12161f 50%,
+    #202736 54%,
+    #323b4d 84%,
+    #465064 100%
+  );
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.7) inset;
+}
+
+.fader-cap-master {
+  background: linear-gradient(
+    180deg,
+    #7f1d1d 0%,
+    #991b1b 20%,
+    #450a0a 48%,
+    #2a0606 50%,
+    #7f1d1d 54%,
+    #b91c1c 88%,
+    #dc2626 100%
+  );
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(255, 255, 255, 0.25) inset;
+}
+
+.console-panel {
+  background: linear-gradient(180deg, #121722 0%, #0d1119 100%);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+}

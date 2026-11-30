@@ -1,0 +1,18 @@
+# Dependencies and builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Runtime data: band PIN, device session tokens, AI API key, personal mixes,
+# setlists, autosaves. Never commit these (the app recreates defaults).
+data/
+server/data/
+recordings/
+.env
+.env.*
+
+# Tooling / OS
+.playwright-mcp/
+*.log
+.DS_Store
+Thumbs.db

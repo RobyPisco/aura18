@@ -1,0 +1,6 @@
+# The project uses LF line endings everywhere; keep them on Windows too
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
