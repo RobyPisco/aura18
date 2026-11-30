@@ -57,9 +57,6 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
   const [specMode, setSpecMode] = useState<SpecMode>('bars');
   const [useMic, setUseMic] = useState(false);
   const [peakHoldOn, setPeakHoldOn] = useState(true);
-  const [splLimit, setSplLimit] = useState(98);
-  const [splNow, setSplNow] = useState(82.4);
-  const [splMax, setSplMax] = useState(86.0);
 
   // Tuner state
   const [tunerPreset, setTunerPreset] = useState<TunerPreset>('guitar');
@@ -80,10 +77,6 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
     return subscribeMeters((frame) => {
       if (!useMic) {
         rtaRef.current = frame.rta;
-        const avg = frame.rta.reduce((a, b) => a + b, 0) / Math.max(1, frame.rta.length);
-        const estSpl = 58 + avg * 46;
-        setSplNow(estSpl);
-        setSplMax((prev) => Math.max(prev, estSpl));
       }
     });
   }, [subscribeMeters, useMic]);
@@ -142,18 +135,13 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
         const sr = audioCtxRef.current.sampleRate;
         const bins = freqBuf.length;
         const nextRta = new Array<number>(100);
-        let energySum = 0;
         for (let i = 0; i < 100; i++) {
           const hz = eqFreqNormToHz(i / 99);
           const bin = Math.min(bins - 1, Math.max(0, Math.round((hz / (sr / 2)) * bins)));
           const val = freqBuf[bin] / 255;
           nextRta[i] = val;
-          energySum += val;
         }
         rtaRef.current = nextRta;
-        const estSpl = 52 + (energySum / 100) * 55;
-        setSplNow(estSpl);
-        setSplMax((prev) => Math.max(prev, estSpl));
 
         if (subView === 'tuner') {
           analyserRef.current.getFloatTimeDomainData(timeBuf);
@@ -311,7 +299,6 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
   const inTune = Math.abs(cents) <= 4;
 
   const tunerStrip = state.channels.find((c) => c.id === tunerChannelId);
-  const splOver = splNow >= splLimit;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-[#090b10] p-4 gap-3 overflow-y-auto">
@@ -328,7 +315,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            Analizzatore &amp; Fonometro
+            Analizzatore
           </button>
           <button
             type="button"
@@ -376,9 +363,9 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
 
       {subView === 'analyzer' ? (
         <div className="flex-1 flex flex-col gap-3 min-h-0">
-          {/* Analyzer mode & SPL Bar */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-            <div className="lg:col-span-3 console-panel rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          {/* Analyzer mode bar */}
+          <div className="grid grid-cols-1 gap-3">
+            <div className="console-panel rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 {(
                   [
@@ -417,7 +404,6 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                   type="button"
                   onClick={() => {
                     peaksRef.current.fill(0);
-                    setSplMax(splNow);
                   }}
                   className="px-2.5 py-1 rounded-lg text-[11px] bg-[#131926] text-slate-300 border border-white/10 flex items-center gap-1 cursor-pointer"
                 >
@@ -426,35 +412,6 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
               </div>
             </div>
 
-            {/* SPL Meter Widget */}
-            <div
-              className={`rounded-xl px-4 py-2 border flex items-center justify-between ${
-                splOver
-                  ? 'bg-red-950/60 border-red-500/60 shadow-[0_0_20px_rgba(239,68,68,0.3)]'
-                  : 'console-panel'
-              }`}
-            >
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                  Fonometro dB(A)
-                </div>
-                <div className={`text-2xl font-mono-num font-bold leading-tight ${splOver ? 'text-red-400' : 'text-cyan-300'}`}>
-                  {splNow.toFixed(1)}
-                </div>
-              </div>
-              <div className="text-right text-[10px] font-mono-num text-slate-400">
-                <div>MAX: <span className="text-white">{splMax.toFixed(1)}</span></div>
-                <div className="flex items-center gap-1 mt-1">
-                  <span>LIM:</span>
-                  <input
-                    type="number"
-                    value={splLimit}
-                    onChange={(e) => setSplLimit(Number(e.target.value))}
-                    className="w-11 bg-[#070a10] border border-white/15 rounded px-1 text-center text-white"
-                  />
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Full-height Spectrum Canvas */}

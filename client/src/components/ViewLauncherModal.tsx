@@ -38,7 +38,7 @@ export const ALL_VIEWS: ViewMeta[] = [
   { id: 'routing', label: 'Patchbay & USB', shortDesc: 'Ingressi, uscite & Virtual Soundcheck', accent: '#60a5fa', Icon: Cable, category: 'mixer' },
   { id: 'recorder', label: 'Registratore 18×18', shortDesc: 'Rec 18 file WAV su disco & Virtual Soundcheck', accent: '#ef4444', Icon: Disc, category: 'mixer' },
   { id: 'soundcheck', label: 'Soundcheck Pro', shortDesc: 'Auto-Gain, preset, anti-larsen & automix', accent: '#f59e0b', Icon: Wand2, category: 'mixer' },
-  { id: 'analyzer', label: 'RTA & Accordatore', shortDesc: 'Spettro, spettrogramma, SPL & tuner', accent: '#14b8a6', Icon: Activity, category: 'mixer' },
+  { id: 'analyzer', label: 'RTA & Accordatore', shortDesc: 'Spettro, spettrogramma e accordatore', accent: '#14b8a6', Icon: Activity, category: 'mixer' },
 
   // 2. Band & Monitor
   { id: 'monitor', label: 'Mix Monitor (IEM)', shortDesc: 'Mix personale spie e in-ear Bus 1–6', accent: '#10b981', Icon: Headphones, category: 'band' },
