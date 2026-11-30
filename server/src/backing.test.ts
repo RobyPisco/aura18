@@ -132,7 +132,7 @@ test('Player: click + cue on the left (ch5), backing on the right (ch6), in one 
   const ended: string[] = [];
   p.on('ended', (id) => ended.push(id));
 
-  assert.equal(p.play('song-1', stems), true);
+  assert.equal(await p.play('song-1', stems), true);
   assert.equal(p.getState().status, 'playing');
   assert.equal(p.getState().durationSec, n / OUTPUT_RATE);
   sink.tick(1);
@@ -154,7 +154,7 @@ test('Player: Stop is immediate; no sound card = clear error, nothing plays', as
   fs.writeFileSync(f, makeWav([new Array(OUTPUT_RATE).fill(0.1)], OUTPUT_RATE, 16));
   const sink = fakeSink();
   const p = new BackingPlayer(sink);
-  p.play('s', { base: f });
+  await p.play('s', { base: f });
   sink.tick(5);
   p.stop();
   assert.equal(sink.tick(), false, 'nothing more is played after Stop');
@@ -162,10 +162,10 @@ test('Player: Stop is immediate; no sound card = clear error, nothing plays', as
   assert.equal(p.getState().positionSec, 0);
 
   sink.available = false;
-  assert.equal(p.play('s', { base: f }), false);
+  assert.equal(await p.play('s', { base: f }), false);
   assert.equal(p.getState().status, 'error');
   assert.match(p.getState().message ?? '', /USB/);
-  assert.equal(p.play('x', {}), false, 'no stems');
+  assert.equal(await p.play('x', {}), false, 'no stems');
 });
 
 test('Player cache picks up a re-exported file', async () => {
@@ -174,11 +174,11 @@ test('Player cache picks up a re-exported file', async () => {
   const f = path.join(dir, 'b.wav');
   fs.writeFileSync(f, makeWav([new Array(OUTPUT_RATE).fill(0.1)], OUTPUT_RATE, 16));
   const p = new BackingPlayer(fakeSink());
-  const a = p.load('s', { base: f });
-  assert.equal(p.load('s', { base: f }), a, 'same file: cached');
+  const a = await p.load('s', { base: f });
+  assert.equal(await p.load('s', { base: f }), a, 'same file: cached');
   await new Promise((r) => setTimeout(r, 20));
   fs.writeFileSync(f, makeWav([new Array(OUTPUT_RATE * 2).fill(0.1)], OUTPUT_RATE, 16));
-  assert.equal(p.load('s', { base: f }).frames, OUTPUT_RATE * 2, 're-exported: reloaded');
+  assert.equal((await p.load('s', { base: f })).frames, OUTPUT_RATE * 2, 're-exported: reloaded');
 });
 
 test('Backing service: safety checks, force, medley and normal end of song', async () => {
@@ -285,8 +285,8 @@ test('In-ear voice: channel 5 only, as loud as the click, over the song or on it
   assert.equal(sink.tick(), false, 'voice over: the card closes');
 
   // Song loaded: matched to its click, mixed over the song, never on the PA side
-  p.prepare('s', stems);
-  assert.equal(p.play('s', stems), true);
+  await p.prepare('s', stems);
+  assert.equal(await p.play('s', stems), true);
   p.say(new Float32Array([0.9]));
   sink.tick(1);
   const over = sink.played.at(-1)!;
@@ -310,4 +310,52 @@ test('Next song announcement text, in Italian', async () => {
     'Prossimo: Hotel California, Si minore, attacca chitarra. Finale lungo.',
   );
   assert.equal(nextSongText({ title: 'Uno', key: '' } as never), 'Prossimo: Uno.');
+});
+test('MP3: decoded and aligned to the sample like a WAV (encoder/decoder silence removed)', async () => {
+  const lame = await import('@breezystack/lamejs');
+  const { decodeMp3, readGapless } = await import('./backing/mp3.js');
+  const SR = 48000;
+  const pcm = new Int16Array(SR);
+  pcm[2400] = 30000; // a click at 50 ms
+  const enc = new lame.Mp3Encoder(1, SR, 320);
+  const parts: Uint8Array[] = [];
+  for (let i = 0; i < pcm.length; i += 1152) parts.push(enc.encodeBuffer(pcm.subarray(i, i + 1152)));
+  parts.push(enc.flush());
+  const mp3 = Buffer.concat(parts.map((x) => Buffer.from(x)));
+  const a = await decodeMp3(mp3);
+  let at = 0;
+  let pk = 0;
+  a.samples.forEach((v, i) => {
+    if (Math.abs(v) > pk) {
+      pk = Math.abs(v);
+      at = i;
+    }
+  });
+  assert.equal(a.sampleRate, SR);
+  assert.ok(Math.abs(at - 2400) <= 2, `click at ${at}, expected 2400`);
+
+  // LAME tag as Reaper writes it: delay 576, padding 1000, 42 frames
+  const tag = Buffer.alloc(400);
+  tag[0] = 0xff;
+  tag[1] = 0xfb;
+  tag[2] = 0x90;
+  tag.write('Info', 36);
+  tag.writeUInt32BE(1 | 8, 40); // frames + quality
+  tag.writeUInt32BE(42, 44);
+  tag.write('LAME3.100', 52);
+  const p = 52 + 21;
+  tag[p] = 576 >> 4;
+  tag[p + 1] = ((576 & 0x0f) << 4) | (1000 >> 8);
+  tag[p + 2] = 1000 & 0xff;
+  assert.deepEqual(readGapless(tag), { encoderDelay: 576, padding: 1000, frames: 42 });
+  assert.equal(readGapless(Buffer.from('nessun mp3 qui')), null);
+});
+
+test('Backing folder: MP3 accepted, the WAV wins when both exist', () => {
+  assert.deepEqual(parseStemFile('Simply the Best - cue.mp3'), { title: 'Simply the Best', role: 'cue' });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-mp3-'));
+  for (const f of ['Simply the Best - base.mp3', 'Simply the Best - click.mp3', 'Simply the Best - click.wav', 'Simply the Best - cue.MP3'])
+    fs.writeFileSync(path.join(dir, f), '');
+  const s = scanBackingDir(dir, [{ id: 'stb', title: 'Simply The Best' }]).bySong.get('stb')!;
+  assert.ok(s.base!.endsWith('base.mp3') && s.click!.endsWith('click.wav') && s.cue!.endsWith('cue.MP3'));
 });

@@ -15,7 +15,7 @@ export const DATA_DIR = process.env.AURA18_DATA_DIR || path.resolve(__dirname, '
 export const RECORDINGS_DIR = process.env.AURA18_RECORDINGS_DIR || path.resolve(__dirname, '../../../recordings');
 
 /**
- * Backing tracks exported from Reaper: "<Titolo> - base.wav", "<Titolo> - click.wav",
+ * Backing tracks exported from Reaper (WAV or MP3): "<Titolo> - base.wav", "<Titolo> - click.wav",
  * "<Titolo> - cue.wav" (installed: Documents\AURA 18\Basi, set by the launcher).
  */
 export const BACKING_DIR =

@@ -209,7 +209,7 @@ export class BackingService extends EventEmitter {
     }
     if (!this.player || !songId) return;
     const stems = this.stemsFor(songId);
-    if (stems.base || stems.click || stems.cue) this.player.prepare(songId, stems);
+    if (stems.base || stems.click || stems.cue) void this.player.prepare(songId, stems);
   }
 
   public async play(songId?: string, force = false): Promise<void> {
@@ -241,7 +241,7 @@ export class BackingService extends EventEmitter {
     // Play wins over an announcement not said yet
     this.cancelPendingAnnouncement();
     if (id !== show.activeSongId) this.deps.activateSong(id);
-    this.player.play(id, stems);
+    await this.player.play(id, stems);
     this.preloadNext(id);
   }
 

@@ -192,7 +192,7 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
             </button>
           </div>
           <span className="text-slate-400">
-            Nomi dei file: “Titolo - base.wav”, “Titolo - click.wav”, “Titolo - cue.wav”. Brani con basi: {Object.keys(backing.library).length}.
+            Nomi dei file: “Titolo - base”, “Titolo - click”, “Titolo - cue”, in WAV o MP3. Brani con basi: {Object.keys(backing.library).length}.
           </span>
           {canControl && onSettings && (
             <label className="flex items-center gap-2 cursor-pointer text-slate-200">

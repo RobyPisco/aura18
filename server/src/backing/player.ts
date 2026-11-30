@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
-import { decodeWav, resample } from './wav.js';
+import { decodeWav, resample, type MonoAudio } from './wav.js';
+import { decodeMp3 } from './mp3.js';
 import type { SongStems } from './library.js';
 
 export const OUTPUT_RATE = 48000;
@@ -57,6 +58,8 @@ export class BackingPlayer extends EventEmitter {
   private current: Loaded | null = null;
   private framePos = 0;
   private playedFrames = 0;
+  /** Bumped by every prepare/play/stop: a slow file read never overrides a newer command */
+  private requestToken = 0;
   /** In-ear voice waiting to be heard, one message after the other (left side only) */
   private voiceQueue: Float32Array[] = [];
   private voicePos = 0;
@@ -102,14 +105,17 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Decode and mix a song's stems (cached; a re-exported file is picked up automatically) */
-  public load(songId: string, stems: SongStems): Loaded {
+  public async load(songId: string, stems: SongStems): Promise<Loaded> {
     const key = this.cacheKey(songId, stems);
     const hit = this.cache.get(songId);
     if (hit && hit.key === key) return hit;
-    const read = (f?: string) => (f ? resample(decodeWav(fs.readFileSync(f)), OUTPUT_RATE) : null);
-    const base = read(stems.base);
-    const click = read(stems.click);
-    const cue = read(stems.cue);
+    const read = async (f?: string) => {
+      if (!f) return null;
+      const buf = await fs.promises.readFile(f);
+      const audio: MonoAudio = f.toLowerCase().endsWith('.mp3') ? await decodeMp3(buf) : decodeWav(buf);
+      return resample(audio, OUTPUT_RATE);
+    };
+    const [base, click, cue] = await Promise.all([read(stems.base), read(stems.click), read(stems.cue)]);
     if (!base && !click && !cue) throw new Error('Nessuna traccia trovata per questo brano');
     const frames = Math.max(base?.length ?? 0, click?.length ?? 0, cue?.length ?? 0);
     const pcm = new Float32Array(frames * 2);
@@ -126,41 +132,44 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Prepare a song so Play is immediate (decoding a 4-minute song takes ~1 s) */
-  public prepare(songId: string, stems: SongStems): void {
+  public async prepare(songId: string, stems: SongStems): Promise<void> {
     if (this.state.status === 'playing') {
-      try {
-        this.load(songId, stems); // preload the next one silently
-      } catch {
-        // reported when it is actually played
-      }
+      await this.load(songId, stems).catch(() => undefined); // preload the next one silently
       return;
     }
+    const token = ++this.requestToken;
     this.set({ status: 'loading', songId, message: null });
     try {
-      const l = this.load(songId, stems);
+      const l = await this.load(songId, stems);
+      if (token !== this.requestToken) return; // Play or another song came first
       this.current = l;
       this.framePos = 0;
       this.playedFrames = 0;
       this.set({ status: 'ready', songId, durationSec: l.frames / OUTPUT_RATE, stems: l.stems, message: null });
     } catch (e) {
+      if (token !== this.requestToken) return;
       this.current = null;
       this.set({ status: 'error', songId, durationSec: 0, message: (e as Error).message });
     }
   }
 
-  public play(songId: string, stems: SongStems): boolean {
+  public async play(songId: string, stems: SongStems): Promise<boolean> {
     if (!this.sink.isAvailable()) {
       this.set({ status: 'error', songId, message: 'La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.' });
       return false;
     }
     this.stop();
+    const token = ++this.requestToken;
+    let loaded: Loaded;
     try {
-      this.current = this.load(songId, stems);
+      loaded = await this.load(songId, stems);
     } catch (e) {
-      this.set({ status: 'error', songId, message: (e as Error).message });
+      if (token === this.requestToken) this.set({ status: 'error', songId, message: (e as Error).message });
       return false;
     }
-    const cur = this.current;
+    // Stop (or another Play) pressed while the song was being read: do nothing
+    if (token !== this.requestToken) return false;
+    this.current = loaded;    const cur = this.current;
     this.framePos = 0;
     this.playedFrames = 0;
     this.set({ status: 'playing', songId, durationSec: cur.frames / OUTPUT_RATE, stems: cur.stems, message: null });
@@ -229,6 +238,7 @@ export class BackingPlayer extends EventEmitter {
 
   /** Stop: song and voice, at once */
   public stop(): void {
+    this.requestToken++;
     this.voiceQueue = [];
     this.voicePos = 0;
     if (this.voiceOnly) {
