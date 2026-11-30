@@ -25,6 +25,7 @@ import { PanelMidiStore } from './panelMidiStore.js';
 import { RecorderStore, RECORDINGS_ROOT } from './recorderStore.js';
 import { MonitorStore } from './monitorStore.js';
 import { SendMuteStore } from './sendMuteStore.js';
+import { ProfileStore, type ProfileIO } from './profileStore.js';
 import {
   JoinRateLimiter,
   apiAccessMiddleware,
@@ -94,6 +95,39 @@ const panelMidiStore = new PanelMidiStore();
 const recorderStore = new RecorderStore();
 const monitorStore = new MonitorStore();
 const joinLimiter = new JoinRateLimiter();
+const profileStore = new ProfileStore();
+
+/** How profiles read the live setup and restore it (each part notifies the connected apps) */
+const profileIO: ProfileIO = {
+  getMixer: () => engine.getState(),
+  applyMixer: (state) => {
+    engine.releaseAllMonitorSolos();
+    engine.applyState(state); // pushed to the XR18 and tracked by "Ripristina tutto"
+    engine.verifyAllFromMixer();
+  },
+  getMonitor: () => monitorStore.getState(),
+  applyMonitor: (cfg) => {
+    monitorStore.replaceShared(cfg);
+    broadcast({ type: 'monitor_config_updated', config: monitorStore.getState() });
+  },
+  getDevices: () => deviceStore.list(),
+  applyDevice: (d) => {
+    deviceStore.update(d.id, {
+      role: d.role,
+      assignedBuses: d.assignedBuses ?? (d.assignedBus !== undefined ? [d.assignedBus] : undefined),
+      allowedChannels: d.allowedChannels ?? [],
+    });
+    broadcastDevices();
+  },
+  getLighting: () => ({ lighting: dmxEngine.getState(), ...panelMidiStore.getAll() }),
+  applyLighting: (l) => {
+    const lighting = dmxEngine.update(l.lighting);
+    panelMidiStore.updatePanels(l.panels ?? []);
+    panelMidiStore.updateMidiDevices(l.midiDevices ?? []);
+    broadcast({ type: 'lighting_updated', lighting });
+    broadcast({ type: 'panels_updated', ...panelMidiStore.getAll() });
+  },
+};
 app.use(apiAccessMiddleware(deviceStore));
 
 /**
@@ -440,6 +474,57 @@ app.post('/api/snapshots/:id/recall', (req, res) => {
 app.delete('/api/snapshots/:id', (req, res) => {
   const ok = snapshotStore.remove(req.params.id);
   res.json({ ok, snapshots: snapshotStore.list() });
+});
+
+// --- Profiles: save / restore the whole setup by name ---
+app.get('/api/profiles', (_req, res) => {
+  res.json({ profiles: profileStore.list() });
+});
+
+app.post('/api/profiles', (req, res) => {
+  const { name } = req.body as { name?: string };
+  const created = profileStore.create(String(name ?? ''), profileIO);
+  if (!created) {
+    res.status(400).json({ error: 'Limite di 50 profili raggiunto: eliminane uno.' });
+    return;
+  }
+  res.status(201).json({ profile: created, profiles: profileStore.list() });
+});
+
+app.post('/api/profiles/:id/overwrite', (req, res) => {
+  const updated = profileStore.overwrite(req.params.id, profileIO);
+  if (!updated) {
+    res.status(404).json({ error: 'Profilo non trovato' });
+    return;
+  }
+  res.json({ profile: updated, profiles: profileStore.list() });
+});
+
+app.patch('/api/profiles/:id', (req, res) => {
+  const updated = profileStore.rename(req.params.id, String((req.body as { name?: string }).name ?? ''));
+  if (!updated) {
+    res.status(400).json({ error: 'Nome non valido o profilo non trovato' });
+    return;
+  }
+  res.json({ profile: updated, profiles: profileStore.list() });
+});
+
+app.post('/api/profiles/:id/load', (req, res) => {
+  const parts = (req.body as { parts?: Record<string, unknown> }).parts ?? {};
+  const done = profileStore.load(
+    req.params.id,
+    { mixer: parts.mixer === true, monitor: parts.monitor === true, devices: parts.devices === true, lighting: parts.lighting === true },
+    profileIO,
+  );
+  if (!done) {
+    res.status(404).json({ error: 'Profilo non trovato' });
+    return;
+  }
+  res.json({ ok: true, loaded: done });
+});
+
+app.delete('/api/profiles/:id', (req, res) => {
+  res.json({ ok: profileStore.remove(req.params.id), profiles: profileStore.list() });
 });
 
 app.get('/api/backup/export', (_req, res) => {

@@ -176,6 +176,25 @@ export class MonitorStore {
     return true;
   }
 
+  /**
+   * Profile load: replace templates and per-bus settings (personal layouts of the musicians'
+   * devices are kept). Everything is validated as if it came from a client.
+   */
+  public replaceShared(cfg: { buses?: unknown; templates?: unknown }): void {
+    const templates = (Array.isArray(cfg.templates) ? cfg.templates : [])
+      .map(sanitizeTemplate)
+      .filter((t): t is MonitorTemplate => t !== null)
+      .slice(0, MAX_TEMPLATES);
+    const ids = new Set(templates.map((t) => t.id));
+    const buses = Array.isArray(cfg.buses) ? (cfg.buses as Partial<MonitorBusConfig>[]) : [];
+    this.data.templates = templates;
+    this.data.buses = Array.from({ length: BUS_COUNT }, (_, i) => ({
+      protectFromSnapshots: buses[i]?.protectFromSnapshots !== false,
+      templateId: typeof buses[i]?.templateId === 'string' && ids.has(buses[i]!.templateId!) ? buses[i]!.templateId! : null,
+    }));
+    this.save();
+  }
+
   /** What musicians may see and touch on a bus (null = no template, no restriction) */
   public getBusRules(busIndex: number): MonitorBusRules | null {
     return getMonitorBusRules(this.data, busIndex);

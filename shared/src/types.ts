@@ -691,6 +691,27 @@ export interface MonitorConfigState {
   layouts: Record<string, Record<string, MonitorLayout>>;
 }
 
+/** Parts of a profile that can be restored independently */
+export interface ProfileParts {
+  /** Whole mixer: channels, EQ, dynamics, sends, effects, routing */
+  mixer: boolean;
+  /** IEM templates, their assignment to the mixes, protections */
+  monitor: boolean;
+  /** Roles and mixes of the band's devices (never PIN or session codes) */
+  devices: boolean;
+  /** Lighting scenes/fixtures, control panels and MIDI devices */
+  lighting: boolean;
+}
+
+export interface ProfileSummary {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Which parts the profile contains */
+  parts: ProfileParts;
+}
+
 export interface SnapshotScope {
   fadersMute: boolean;
   eq: boolean;

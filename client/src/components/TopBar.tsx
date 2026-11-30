@@ -6,6 +6,7 @@ import {
   Undo2,
   RotateCcw,
   Check,
+  FolderOpen,
   Radio,
   Sparkles,
   Bot,
@@ -73,6 +74,7 @@ interface TopBarProps {
   onOpenAi: () => void;
   onOpenGoPro: () => void;
   onOpenSnapshots: () => void;
+  onOpenProfiles: () => void;
   onOpenBandDevices: () => void;
   onOpenConnection: () => void;
 }
@@ -109,6 +111,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenAi,
   onOpenGoPro,
   onOpenSnapshots,
+  onOpenProfiles,
   onOpenBandDevices,
   onOpenConnection,
 }) => {
@@ -394,6 +397,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                 >
                   <Layers className="w-4 h-4 text-cyan-400" /> Snapshots, .SCN &amp; HW XR18
                 </button>
+                {canManageDevices && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setToolsOpen(false);
+                      onOpenProfiles();
+                    }}
+                    className="px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FolderOpen className="w-4 h-4 text-cyan-400" /> Profili (salva e carica la configurazione)
+                  </button>
+                )}
                 {canManageDevices && (
                   <button
                     type="button"

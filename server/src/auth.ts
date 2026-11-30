@@ -77,6 +77,8 @@ const RULES: Array<[method: string, path: RegExp, level: AccessLevel]> = [
   // Band management, PIN, API keys and full backups: admin only
   ['*', /^\/api\/devices(\/|$)/, 'admin'],
   ['*', /^\/api\/backup\//, 'admin'],
+  // Profiles restore the whole setup, device roles included
+  ['*', /^\/api\/profiles(\/|$)/, 'admin'],
   ['*', /^\/api\/ai\/config$/, 'admin'],
   // What musicians use on stage (stand, setlist leader, sampler pads, listening back)
   ['GET', /^\/api\/(show|sampler|lighting|panels|state|snapshots|recorder)$/, 'member'],

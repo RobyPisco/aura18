@@ -12,6 +12,7 @@ import { MonitorMixView } from './components/MonitorMixView';
 import { StageView } from './components/StageView';
 import { ConnectionModal } from './components/ConnectionModal';
 import { SnapshotModal } from './components/SnapshotModal';
+import { ProfilesModal } from './components/ProfilesModal';
 import { BandDevicesModal } from './components/BandDevicesModal';
 import { AiAssistantModal } from './components/AiAssistantModal';
 import { GoProModal, type GoProCam } from './components/GoProModal';
@@ -183,6 +184,7 @@ export const App: React.FC = () => {
   const [initialSubTab, setInitialSubTab] = useState<StripSubSection | undefined>(undefined);
   const [connModalOpen, setConnModalOpen] = useState(false);
   const [snapModalOpen, setSnapModalOpen] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
   const [bandModalOpen, setBandModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [goProModalOpen, setGoProModalOpen] = useState(false);
@@ -397,6 +399,7 @@ export const App: React.FC = () => {
         onOpenAi={() => setAiModalOpen(true)}
         onOpenGoPro={() => setGoProModalOpen(true)}
         onOpenSnapshots={() => setSnapModalOpen(true)}
+        onOpenProfiles={() => setProfilesOpen(true)}
         onOpenBandDevices={() => setBandModalOpen(true)}
         onOpenConnection={() => setConnModalOpen(true)}
       />
@@ -630,6 +633,8 @@ export const App: React.FC = () => {
         onSaveHwSnapshot={saveHwSnapshot}
         onClose={() => setSnapModalOpen(false)}
       />
+
+      {profilesOpen && <ProfilesModal onClose={() => setProfilesOpen(false)} />}
 
       <BandDevicesModal open={bandModalOpen} onClose={() => setBandModalOpen(false)} state={state} />
 

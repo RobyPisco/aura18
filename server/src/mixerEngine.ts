@@ -316,6 +316,14 @@ export class MixerEngine extends EventEmitter {
     );
   }
 
+  /**
+   * After a big push (profile load) re-read the whole mixer. The queries ride the bulk lane, so
+   * they go out after the pending writes; replies correct AURA to what really arrived.
+   */
+  public verifyAllFromMixer(): void {
+    if (this.state.connection.mode === 'live') this.oscClient.requestInitialSync();
+  }
+
   /** Query from the XR18 every send level/pan feeding a Monitor Bus, plus its master */
   public readBackBus(busIndex: number): void {
     if (this.state.connection.mode !== 'live') return;
