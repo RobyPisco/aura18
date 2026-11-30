@@ -12,9 +12,10 @@ import type {
   ProfileParts,
   ProfileSummary,
 } from '@aura18/shared';
+import { dataFile } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_FILE = path.resolve(__dirname, '../../data/profiles.json');
+const DEFAULT_FILE = dataFile('profiles.json');
 const MAX_PROFILES = 50;
 
 /** Device fields a profile carries: what the band plays with, never identity secrets */

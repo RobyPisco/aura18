@@ -4,9 +4,10 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import type { LightingState, MeterFrame } from '@aura18/shared';
+import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../data');
+const DATA_DIR = APP_DATA_DIR;
 const LIGHTING_FILE = path.join(DATA_DIR, 'lighting.json');
 const ARTNET_PORT = 6454;
 

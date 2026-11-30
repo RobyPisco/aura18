@@ -194,6 +194,19 @@ export const App: React.FC = () => {
   const [quickDrawer, setQuickDrawer] = useState<'monitor' | 'tuner' | null>(null);
   const prevSongIdRef = useRef<string | null>(null);
 
+  // On the main PC, when AURA starts without a mixer connected, open the mixer search right
+  // away (once per page load) instead of silently sitting in demo mode.
+  const askedForMixerRef = useRef(false);
+  const connectionMode = state?.connection.mode;
+  useEffect(() => {
+    if (askedForMixerRef.current || !isLocalhost || !connectionMode) return;
+    askedForMixerRef.current = true;
+    if (connectionMode === 'demo') {
+      setConnModalOpen(true);
+      discover();
+    }
+  }, [isLocalhost, connectionMode, discover]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

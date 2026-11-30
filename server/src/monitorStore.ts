@@ -10,9 +10,10 @@ import type {
   MonitorTemplateChannel,
 } from '@aura18/shared';
 import { getMonitorBusRules } from '@aura18/shared';
+import { dataFile } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_FILE = path.resolve(__dirname, '../../data/monitor.json');
+const DEFAULT_FILE = dataFile('monitor.json');
 
 const BUS_COUNT = 6;
 const MAX_IDS = 64;

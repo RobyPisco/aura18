@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { MonitorSoloState } from '@aura18/shared';
+import { dataFile } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_FILE = path.resolve(__dirname, '../../data/send-mutes.json');
+const DEFAULT_FILE = dataFile('send-mutes.json');
 
 /** What MixerEngine needs to remember across restarts (the XR18 has no per-send mute) */
 export interface SendMutePersistence {

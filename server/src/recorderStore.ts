@@ -8,9 +8,10 @@ import type {
   RecordingSession,
   RecordingTrackMeta,
 } from '@aura18/shared';
+import { RECORDINGS_DIR } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const RECORDINGS_ROOT = path.resolve(__dirname, '../../../recordings');
+export const RECORDINGS_ROOT = RECORDINGS_DIR;
 
 /** Build a standard 44-byte RIFF WAVE header for mono 16-bit PCM */
 export function buildWavHeader(dataBytes: number, sampleRate = 48000, numChannels = 1): Buffer {

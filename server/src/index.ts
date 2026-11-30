@@ -36,6 +36,7 @@ import {
   sessionCookie,
 } from './auth.js';
 import { execFile } from 'node:child_process';
+import { AUTOSAVE_FILE as APP_AUTOSAVE_FILE } from './paths.js';
 
 const PORT = Number(process.env.PORT ?? 3018);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -153,7 +154,7 @@ let stageLiveSync: StageLiveSync = {
 engine.start();
 
 // Crash-proof local Auto-Backup every 5 minutes (writes data/autosave-latest.json)
-const AUTOSAVE_FILE = path.resolve(__dirname, '../data/autosave-latest.json');
+const AUTOSAVE_FILE = APP_AUTOSAVE_FILE;
 setInterval(() => {
   try {
     fs.mkdirSync(path.dirname(AUTOSAVE_FILE), { recursive: true });

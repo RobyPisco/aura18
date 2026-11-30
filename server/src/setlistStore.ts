@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Setlist, ShowState, Song } from '@aura18/shared';
+import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../data');
+const DATA_DIR = APP_DATA_DIR;
 const SETLISTS_FILE = path.join(DATA_DIR, 'setlists.json');
 
 function createSeedShow(): ShowState {

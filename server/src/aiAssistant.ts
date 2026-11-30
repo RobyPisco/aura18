@@ -17,9 +17,10 @@ import {
   hpfHzToNorm,
   hpfNormToHz,
 } from '@aura18/shared';
+import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../data');
+const DATA_DIR = APP_DATA_DIR;
 const AI_CONFIG_FILE = path.join(DATA_DIR, 'ai_config.json');
 
 export interface AiConfig {
