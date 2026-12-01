@@ -254,6 +254,44 @@ if (cmd === 'wrap') {
     writeDict(lang, dict, headers[lang]);
   }
   console.log(`aggiunte ${Object.keys(add).length} voci`);
+} else if (cmd === 'todo') {
+  // Numbered list of the keys still missing in en or es: translations are written by number
+  const { dict: en } = readDict('en');
+  const { dict: es } = readDict('es');
+  const todo = [...usedKeys()].filter(([k]) => !(k in en) || !(k in es));
+  fs.writeFileSync(args[0], JSON.stringify(todo.map(([k, f]) => ({ k, f })), null, 0));
+  for (const [i, [k, f]] of todo.entries()) console.log(`${i + 1}\t${path.basename(f)}\t${JSON.stringify(k).slice(1, -1)}`);
+  console.error(`da tradurre: ${todo.length}`);
+} else if (cmd === 'apply') {
+  // apply <todo.json> <translations.tsv>: lines "N<TAB>English<TAB>Español" (\n allowed as \\n)
+  const todo = JSON.parse(fs.readFileSync(args[0], 'utf8'));
+  const headers = {
+    en: '/** English. Key: the Italian text used in the code. */',
+    es: '/** Español. Clave: el texto italiano usado en el código. */',
+  };
+  const dicts = { en: readDict('en').dict, es: readDict('es').dict };
+  let n = 0;
+  const problems = [];
+  for (const line of fs.readFileSync(args[1], 'utf8').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const [num, en, es] = line.split('\t');
+    const item = todo[Number(num) - 1];
+    if (!item || en === undefined || es === undefined) { problems.push(line.slice(0, 60)); continue; }
+    // same spaces around as the Italian (fragments like ' (consigliato)' rely on them)
+    const lead = item.k.match(/^\s*/)[0];
+    const trail = item.k.match(/\s*$/)[0];
+    const fix = (s) => lead + s.replace(/\\n/g, '\n').trim() + trail;
+    // the {placeholders} must survive the translation
+    const ph = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+    if (ph(item.k) !== ph(fix(en)) || ph(item.k) !== ph(fix(es))) problems.push(`#${num} segnaposto diversi: ${item.k}`);
+    dicts.en[item.k] = fix(en);
+    dicts.es[item.k] = fix(es);
+    n++;
+  }
+  writeDict('en', dicts.en, headers.en);
+  writeDict('es', dicts.es, headers.es);
+  console.log(`tradotte: ${n}`);
+  if (problems.length) console.log(`problemi:\n${problems.join('\n')}`);
 } else {
-  console.log('uso: wrap <file...> | keys | missing [en|es] | merge <file.json>');
+  console.log('uso: wrap <file...> | keys | missing [en|es] | merge <file.json> | todo <out.json> | apply <todo.json> <tsv>');
 }

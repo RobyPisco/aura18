@@ -22,6 +22,7 @@ import type {
   ShowState,
   StageCueMessage,
   StageLiveSync,
+  Lang,
 } from '@aura18/shared';
 
 function getOrCreateDeviceId(): string {
@@ -316,7 +317,10 @@ export function useMixerStore() {
   const backingStop = useCallback(() => send({ type: 'backing_stop' }), [send]);
   const backingRescan = useCallback(() => send({ type: 'backing_rescan' }), [send]);
   const backingRepeat = useCallback(() => send({ type: 'backing_repeat_announcement' }), [send]);
-  const backingSettings = useCallback((announceNext: boolean) => send({ type: 'backing_settings', announceNext }), [send]);
+  const backingSettings = useCallback(
+    (s: { announceNext?: boolean; announceLang?: Lang }) => send({ type: 'backing_settings', ...s }),
+    [send],
+  );
 
   const clearSolo = useCallback(() => send({ type: 'clear_solo' }), [send]);
   const setSoloLevel = useCallback((level: number) => send({ type: 'set_solo_level', level }), [send]);

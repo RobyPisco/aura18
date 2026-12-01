@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
-import { nextSongText, tk, tx, type BackingState, type ShowState, type Song, type Txt } from '@aura18/shared';
+import { nextSongText, tk, tx, type BackingState, type Lang, type ShowState, type Song, type Txt } from '@aura18/shared';
 
 export { nextSongText, spokenKey } from '@aura18/shared';
 import { BackingPlayer, type AudioSink } from './player.js';
@@ -49,6 +49,8 @@ export class BackingService extends EventEmitter {
   private rescanTimer: NodeJS.Timeout | null = null;
   private lastAnnouncement: string | null = null;
   private announceNext = true;
+  /** Language of the in-ear voice: one for the whole band */
+  private announceLang: Lang = 'it';
   private announceTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly deps: BackingDeps) {
@@ -58,8 +60,9 @@ export class BackingService extends EventEmitter {
   public async init(): Promise<void> {
     try {
       if (this.deps.settingsFile && fs.existsSync(this.deps.settingsFile)) {
-        const s = JSON.parse(fs.readFileSync(this.deps.settingsFile, 'utf8')) as { announceNext?: unknown };
+        const s = JSON.parse(fs.readFileSync(this.deps.settingsFile, 'utf8')) as { announceNext?: unknown; announceLang?: unknown };
         if (typeof s.announceNext === 'boolean') this.announceNext = s.announceNext;
+        if (s.announceLang === 'it' || s.announceLang === 'en' || s.announceLang === 'es') this.announceLang = s.announceLang;
       }
     } catch {
       // damaged settings: defaults
@@ -139,6 +142,7 @@ export class BackingService extends EventEmitter {
       folder: this.deps.dir,
       lastAnnouncement: this.lastAnnouncement,
       announceNext: this.announceNext,
+      announceLang: this.announceLang,
     };
   }
 
@@ -190,7 +194,7 @@ export class BackingService extends EventEmitter {
     this.emitState();
     if (!this.player || !this.deps.speech) return false;
     try {
-      const audio = await this.deps.speech.render(t);
+      const audio = await this.deps.speech.render(t, this.announceLang);
       return this.player.say(audio);
     } catch (e) {
       this.warnings = [tx('Annuncio non riuscito: {err}.', { err: tx((e as Error).message) })];
@@ -204,10 +208,15 @@ export class BackingService extends EventEmitter {
   }
 
   public setAnnounceNext(on: boolean): void {
-    this.announceNext = on;
+    this.setSettings({ announceNext: on });
+  }
+
+  public setSettings(s: { announceNext?: boolean; announceLang?: Lang }): void {
+    if (typeof s.announceNext === 'boolean') this.announceNext = s.announceNext;
+    if (s.announceLang === 'it' || s.announceLang === 'en' || s.announceLang === 'es') this.announceLang = s.announceLang;
     if (this.deps.settingsFile) {
       try {
-        fs.writeFileSync(this.deps.settingsFile, JSON.stringify({ announceNext: on }, null, 2), 'utf8');
+        fs.writeFileSync(this.deps.settingsFile, JSON.stringify({ announceNext: this.announceNext, announceLang: this.announceLang }, null, 2), 'utf8');
       } catch {
         // kept for this session anyway
       }
@@ -297,7 +306,7 @@ export class BackingService extends EventEmitter {
         this.cancelPendingAnnouncement();
         this.announceTimer = setTimeout(() => {
           this.announceTimer = null;
-          void this.announce(nextSongText(next));
+          void this.announce(nextSongText(next, this.announceLang));
         }, this.deps.announceDelayMs ?? 1200);
       }
     }

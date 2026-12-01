@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { BackingState, Song } from '@aura18/shared';
+import { LANGUAGES, type BackingState, type Lang, type Song } from '@aura18/shared';
 import { AlertTriangle, FolderOpen, Megaphone, Play, RefreshCw, Square } from 'lucide-react';
 import { formatDuration } from './SetlistPanel';
 
@@ -27,7 +27,7 @@ interface BackingBarProps {
   onRescan: () => void;
   /** Say the last in-ear announcement again */
   onRepeat?: () => void;
-  onSettings?: (announceNext: boolean) => void;
+  onSettings?: (s: { announceNext?: boolean; announceLang?: Lang }) => void;
 }
 
 /**
@@ -210,10 +210,26 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
               <input
                 type="checkbox"
                 checked={backing.announceNext}
-                onChange={(e) => onSettings(e.target.checked)}
+                onChange={(e) => onSettings({ announceNext: e.target.checked })}
                 className="w-4 h-4 accent-amber-400"
               />
               {tr("A fine brano annuncia in cuffia il prossimo (titolo, tonalità, chi attacca)")}
+            </label>
+          )}
+          {canControl && onSettings && (
+            <label className="flex items-center gap-2 text-slate-200">
+              {tr('Lingua della voce in cuffia')}
+              <select
+                value={backing.announceLang}
+                onChange={(e) => onSettings({ announceLang: e.target.value as Lang })}
+                className="h-8 px-2 rounded-lg bg-[#0b0f17] border border-white/15 text-xs text-white cursor-pointer"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
           {backing.lastAnnouncement && <span className="text-slate-400">{tr("Ultimo annuncio: “")}{backing.lastAnnouncement}”</span>}

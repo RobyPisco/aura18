@@ -337,7 +337,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title={tr("Assistente Fonico IA (Gemini)")}
         >
           <Bot className="w-3.5 h-3.5 text-cyan-300" />
-          <span className="hidden xl:inline">IA</span>
+          <span className="hidden xl:inline">{tr("IA")}</span>
         </button>
 
         <button

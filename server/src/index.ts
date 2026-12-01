@@ -955,7 +955,7 @@ wss.on('connection', (ws, req) => {
           backing.repeatAnnouncement();
           break;
         case 'backing_settings':
-          backing.setAnnounceNext(msg.announceNext === true);
+          backing.setSettings({ announceNext: msg.announceNext, announceLang: msg.announceLang });
           break;
         case 'save_monitor_template':
           if (monitorStore.saveTemplate(msg.template)) {

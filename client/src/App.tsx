@@ -662,7 +662,7 @@ export const App: React.FC = () => {
         onClose={() => setAiModalOpen(false)}
         onApplyChanges={(changes) => {
           for (const ch of changes) {
-            setParam(ch.stripId, ch.path, ch.value, `IA: ${tr(ch.humanSummary)}`);
+            setParam(ch.stripId, ch.path, ch.value, tr("IA: {summary}", { summary: tr(ch.humanSummary) }));
           }
         }}
       />

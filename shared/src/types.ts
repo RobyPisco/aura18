@@ -1,4 +1,4 @@
-import type { Txt } from './i18n/index.js';
+import type { Lang, Txt } from './i18n/index.js';
 import type { ChannelIconId } from './fxCatalog.js';
 
 export type StripKind = 'ch' | 'aux' | 'fxrtn' | 'bus' | 'dca' | 'lr';
@@ -704,6 +704,8 @@ export interface BackingState {
   lastAnnouncement: string | null;
   /** The next song is announced in the in-ears when a song ends */
   announceNext: boolean;
+  /** Language of the in-ear voice (one for the whole band) */
+  announceLang: Lang;
 }
 
 /** Parts of a profile that can be restored independently */
@@ -821,7 +823,7 @@ export type ClientWsMessage =
   /** Say the last in-ear announcement again */
   | { type: 'backing_repeat_announcement' }
   /** At the end of a song, announce the next one in the in-ears */
-  | { type: 'backing_settings'; announceNext: boolean };
+  | { type: 'backing_settings'; announceNext?: boolean; announceLang?: Lang };
 
 /** Server -> Client WebSocket messages */
 export type ServerWsMessage =

@@ -6,7 +6,10 @@ import {
   type ShowState,
   type SnapshotSummary,
   type Song,
-  type StageLiveSync, tr } from '@aura18/shared';
+  type StageLiveSync,
+  type Lang,
+  tr,
+} from '@aura18/shared';
 import {
   ListMusic,
   BookOpen,
@@ -56,7 +59,7 @@ interface StageViewProps {
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
   onSendStageCue?: (text: string, color?: 'amber' | 'cyan' | 'emerald' | 'rose', speak?: boolean) => void;
   onBackingRepeat?: () => void;
-  onBackingSettings?: (announceNext: boolean) => void;
+  onBackingSettings?: (s: { announceNext?: boolean; announceLang?: Lang }) => void;
   onRefreshShow: (next: ShowState) => void;
 }
 
