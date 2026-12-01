@@ -118,7 +118,8 @@ function fakeSink() {
 }
 
 test('Player: click + cue on the left (ch5), backing on the right (ch6), in one stream', async () => {
-  const { BackingPlayer, FRAME, OUTPUT_RATE } = await import('./backing/player.js');
+  const { BackingPlayer, FRAME, OUTPUT_RATE, HEADROOM_DB } = await import('./backing/player.js');
+  const H = Math.pow(10, -HEADROOM_DB / 20);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-play-'));
   const n = FRAME * 3; // 30 ms
   const w = (name: string, v: number) => {
@@ -137,8 +138,8 @@ test('Player: click + cue on the left (ch5), backing on the right (ch6), in one 
   assert.equal(p.getState().durationSec, n / OUTPUT_RATE);
   sink.tick(1);
   const first = sink.played[0];
-  assert.ok(Math.abs(first[0] - 0.375) < 1e-3, 'left = click + cue');
-  assert.ok(Math.abs(first[1] - 0.5) < 1e-3, 'right = backing');
+  assert.ok(Math.abs(first[0] - 0.375 * H) < 1e-3, 'left = click + cue (-6 dB headroom)');
+  assert.ok(Math.abs(first[1] - 0.5 * H) < 1e-3, 'right = backing');
   assert.ok(Math.abs(p.getState().positionSec - FRAME / OUTPUT_RATE) < 1e-9, 'position follows what was played');
   while (sink.tick()) {
     /* play to the end */
@@ -263,7 +264,8 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
 });
 
 test('In-ear voice: channel 5 only, as loud as the click, over the song or on its own; Stop silences it', async () => {
-  const { BackingPlayer, OUTPUT_RATE, FRAME } = await import('./backing/player.js');
+  const { BackingPlayer, OUTPUT_RATE, FRAME, HEADROOM_DB } = await import('./backing/player.js');
+  const H = Math.pow(10, -HEADROOM_DB / 20);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-voice-'));
   const n = OUTPUT_RATE / 10;
   const click = new Array(n).fill(0);
@@ -290,8 +292,8 @@ test('In-ear voice: channel 5 only, as loud as the click, over the song or on it
   p.say(new Float32Array([0.9]));
   sink.tick(1);
   const over = sink.played.at(-1)!;
-  assert.ok(Math.abs(over[0] - 0.2) < 1e-6, 'voice = click peak (first sample has no click)');
-  assert.ok(Math.abs(over[1] - 0.1) < 1e-6, 'PA side = backing only');
+  assert.ok(Math.abs(over[0] - 0.2 * H) < 1e-6, 'voice = click peak as played (first sample has no click)');
+  assert.ok(Math.abs(over[1] - 0.1 * H) < 1e-6, 'PA side = backing only');
   assert.equal(over.length, FRAME * 2);
 
   // Stop silences song and voice at once
@@ -358,4 +360,40 @@ test('Backing folder: MP3 accepted, the WAV wins when both exist', () => {
     fs.writeFileSync(path.join(dir, f), '');
   const s = scanBackingDir(dir, [{ id: 'stb', title: 'Simply The Best' }]).bySong.get('stb')!;
   assert.ok(s.base!.endsWith('base.mp3') && s.click!.endsWith('click.wav') && s.cue!.endsWith('cue.MP3'));
+});
+
+test('Hot files (MP3 peaks above 0 dBFS) are never clipped; quiet ones keep the fixed headroom', async () => {
+  const { BackingPlayer, OUTPUT_RATE, HEADROOM_DB } = await import('./backing/player.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-hot-'));
+  const f = (name: string, v: number) => {
+    const p = path.join(dir, name);
+    fs.writeFileSync(p, makeWav([new Array(OUTPUT_RATE / 10).fill(v)], OUTPUT_RATE, 32, 3));
+    return p;
+  };
+  const p = new BackingPlayer(fakeSink());
+  const hot = await p.load('hot', { base: f('b.wav', 1.2), click: f('c.wav', 0.9), cue: f('q.wav', 1.5) }); // like the real files
+  const top = Math.max(...hot.pcm.map(Math.abs));
+  assert.ok(top <= 0.98 + 1e-6, `peak ${top}`);
+  assert.ok(hot.extraDb > 0, 'lowered a bit more');
+  assert.ok(Math.abs(hot.pcm[0] / hot.pcm[1] - 2.4 / 1.2) < 1e-4, 'balance between click side and backing kept');
+  const calm = await p.load('calm', { base: f('b2.wav', 0.5) });
+  assert.ok(Math.abs(calm.pcm[1] - 0.5 * Math.pow(10, -HEADROOM_DB / 20)) < 1e-6);
+  assert.equal(calm.extraDb, 0);
+});
+
+test('Resampling 44.1 -> 48 kHz keeps a tone clean (windowed sinc, not linear)', async () => {
+  const sr = 44100;
+  const f0 = 10000; // a high tone shows the difference
+  const src = new Float32Array(sr).map((_, i) => 0.5 * Math.sin((2 * Math.PI * f0 * i) / sr));
+  const out = resample({ sampleRate: sr, samples: src }, 48000);
+  // Compare with the ideal tone at 48 kHz, away from the edges
+  let err = 0;
+  let ref = 0;
+  for (let i = 2000; i < 46000; i++) {
+    const ideal = 0.5 * Math.sin((2 * Math.PI * f0 * i) / 48000);
+    err += (out[i] - ideal) ** 2;
+    ref += ideal ** 2;
+  }
+  const snr = 10 * Math.log10(ref / err);
+  assert.ok(snr > 60, `error ${snr.toFixed(1)} dB below the signal`);
 });

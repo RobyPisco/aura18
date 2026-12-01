@@ -7,7 +7,7 @@ const { RtAudio, RtAudioApi, RtAudioFormat } = audify;
 export const DEFAULT_OUTPUT_NAME = 'OUT 5-6 (BEHRINGER X-AIR)';
 
 /** Audio kept queued ahead of what is playing: enough to never starve, little enough for an instant Stop */
-const QUEUED_FRAMES = 6; // 6 x 10 ms
+const QUEUED_FRAMES = 10; // 10 x 10 ms
 
 /**
  * Writes the backing tracks to the mixer through WASAPI (Windows' standard audio system).

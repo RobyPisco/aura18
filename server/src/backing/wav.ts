@@ -51,18 +51,64 @@ export function decodeWav(buf: Buffer): MonoAudio {
   return { sampleRate: rate, samples: out };
 }
 
-/** Sample-rate conversion (linear interpolation); a no-op when rates already match */
+/** Taps on each side of the windowed-sinc kernel and fractional positions in the table */
+const HALF = 16;
+const PHASES = 1024;
+const kernels = new Map<number, Float32Array>();
+
+/** Blackman-windowed sinc, one row per fractional position, each row summing to 1 */
+function kernelTable(cutoff: number): Float32Array {
+  const hit = kernels.get(cutoff);
+  if (hit) return hit;
+  const width = 2 * HALF;
+  const t = new Float32Array((PHASES + 1) * width);
+  for (let ph = 0; ph <= PHASES; ph++) {
+    const frac = ph / PHASES;
+    let sum = 0;
+    for (let j = 0; j < width; j++) {
+      const x = j - HALF + 1 - frac; // distance from the wanted position
+      const s = x === 0 ? 1 : Math.sin(Math.PI * x * cutoff) / (Math.PI * x * cutoff);
+      const w = 0.42 + 0.5 * Math.cos((Math.PI * x) / HALF) + 0.08 * Math.cos((2 * Math.PI * x) / HALF);
+      const v = Math.abs(x) >= HALF ? 0 : s * w;
+      t[ph * width + j] = v;
+      sum += v;
+    }
+    for (let j = 0; j < width; j++) t[ph * width + j] /= sum;
+  }
+  kernels.set(cutoff, t);
+  return t;
+}
+
+/**
+ * Sample-rate conversion with a windowed-sinc filter (e.g. 44.1 kHz MP3s -> the mixer's 48 kHz),
+ * clean enough for the backing track that goes to the PA. A no-op when rates already match.
+ */
 export function resample(audio: MonoAudio, rate: number): Float32Array {
   if (audio.sampleRate === rate) return audio.samples;
   const ratio = audio.sampleRate / rate;
-  const n = Math.floor(audio.samples.length / ratio);
-  const out = new Float32Array(n);
+  // Going down in rate: cut below the new Nyquist; going up: keep the full band (small margin)
+  const cutoff = ratio > 1 ? 0.95 / ratio : 0.95;
+  const table = kernelTable(cutoff);
+  const width = 2 * HALF;
   const src = audio.samples;
+  const last = src.length - 1;
+  const n = Math.floor(src.length / ratio);
+  const out = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const p = i * ratio;
     const k = Math.floor(p);
-    const t = p - k;
-    out[i] = src[k] * (1 - t) + (src[k + 1] ?? src[k]) * t;
+    const row = Math.round((p - k) * PHASES) * width;
+    let acc = 0;
+    const first = k - HALF + 1;
+    if (first >= 0 && first + width - 1 <= last) {
+      for (let j = 0; j < width; j++) acc += src[first + j] * table[row + j];
+    } else {
+      for (let j = 0; j < width; j++) {
+        const idx = first + j;
+        if (idx >= 0 && idx <= last) acc += src[idx] * table[row + j];
+      }
+    }
+    out[i] = acc;
   }
   return out;
 }

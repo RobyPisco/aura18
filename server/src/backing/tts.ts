@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { decodeWav, resample } from './wav.js';
-import { OUTPUT_RATE } from './player.js';
+import { OUTPUT_RATE } from './mixdown.js';
 
 /** Turns announcement text into audio (48 kHz mono) */
 export interface SpeechEngine {

@@ -4,6 +4,7 @@ import { nextSongText, type BackingState, type ShowState, type Song } from '@aur
 
 export { nextSongText, spokenKey } from '@aura18/shared';
 import { BackingPlayer, type AudioSink } from './player.js';
+import type { Mixdown } from './mixdown.js';
 import type { SpeechEngine } from './tts.js';
 import { scanBackingDir, type BackingScan, type SongStems } from './library.js';
 
@@ -29,6 +30,8 @@ export interface BackingDeps {
   speech?: SpeechEngine | null;
   /** Where the backing settings are kept (none: not saved, e.g. in tests) */
   settingsFile?: string;
+  /** How stems are read and mixed (production: a worker thread; default: in-process) */
+  stemMixer?: (stems: SongStems) => Promise<Mixdown>;
   /** Pause between the end of a song and the announcement of the next one */
   announceDelayMs?: number;
 }
@@ -68,7 +71,7 @@ export class BackingService extends EventEmitter {
     }
     const sink = await this.deps.createSink().catch(() => null);
     if (sink) {
-      this.player = new BackingPlayer(sink);
+      this.player = new BackingPlayer(sink, this.deps.stemMixer);
       this.player.on('state', () => this.onPlayerState());
       this.player.on('ended', (songId: string) => this.onEnded(songId));
     }

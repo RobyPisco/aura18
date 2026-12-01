@@ -321,7 +321,8 @@ test('Outgoing OSC is paced: a burst never leaves all at once', async () => {
   anyC.socket = { send: () => out.push(Date.now()) };
   anyC.targetIp = '192.168.8.10';
   for (let i = 0; i < 40; i++) c.send(`/ch/01/mix/01/level`, [{ type: 'f', value: i / 40 }]);
-  assert.equal(out.length, Xr18OscClient.BURST, 'only a short burst goes out immediately');
+  // The bucket refills ~1.2 msg/ms: on a busy machine queuing 40 messages takes a few ms
+  assert.ok(out.length >= Xr18OscClient.BURST && out.length <= Xr18OscClient.BURST + 8, `only a short burst goes out immediately (${out.length})`);
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(out.length, 40, 'all delivered, in order, shortly after');
   assert.equal(c.pendingSends, 0);

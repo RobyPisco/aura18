@@ -28,6 +28,7 @@ import { SendMuteStore } from './sendMuteStore.js';
 import { ProfileStore, type ProfileIO } from './profileStore.js';
 import { BackingService } from './backing/service.js';
 import { WindowsSpeech } from './backing/tts.js';
+import { createWorkerMixer } from './backing/workerMixer.js';
 import { BACKING_DIR, dataFile } from './paths.js';
 import {
   JoinRateLimiter,
@@ -121,6 +122,7 @@ const backing = new BackingService({
   },
   speech: process.platform === 'win32' ? new WindowsSpeech(dataFile('tts')) : null,
   settingsFile: dataFile('backing-settings.json'),
+  stemMixer: createWorkerMixer(),
 });
 void backing.init();
 

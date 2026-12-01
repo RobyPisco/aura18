@@ -1,11 +1,9 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
-import { decodeWav, resample, type MonoAudio } from './wav.js';
-import { decodeMp3 } from './mp3.js';
+import { FRAME, OUTPUT_RATE, mixStems, type Mixdown } from './mixdown.js';
 import type { SongStems } from './library.js';
 
-export const OUTPUT_RATE = 48000;
-export const FRAME = 480; // 10 ms
+export { OUTPUT_RATE, FRAME, HEADROOM_DB } from './mixdown.js';
 
 /**
  * Where the audio goes. The real one writes to the XR18's USB outputs; tests use a fake.
@@ -20,7 +18,7 @@ export interface AudioSink {
 /** In-ear voice level when no song with a click is loaded: -12 dBFS peak */
 const VOICE_FALLBACK_PEAK = Math.pow(10, -12 / 20);
 
-function peak(a: Float32Array | null): number {
+function peak(a: Float32Array): number {
   let p = 0;
   if (a) for (let i = 0; i < a.length; i++) p = Math.max(p, Math.abs(a[i]));
   return p;
@@ -38,14 +36,8 @@ export interface PlayerState {
   message: string | null;
 }
 
-interface Loaded {
+interface Loaded extends Mixdown {
   key: string;
-  /** Interleaved stereo: L = click + cue (channel 5), R = base (channel 6) */
-  pcm: Float32Array;
-  frames: number;
-  stems: PlayerState['stems'];
-  /** Loudest click/cue sample: the in-ear voice is matched to it */
-  clickPeak: number;
 }
 
 /**
@@ -74,7 +66,14 @@ export class BackingPlayer extends EventEmitter {
     message: null,
   };
 
-  constructor(private readonly sink: AudioSink) {
+  /**
+   * @param mix how stems are decoded and mixed: in production a worker thread, so reading a
+   * song (seconds for MP3s) never stalls the one that is playing
+   */
+  constructor(
+    private readonly sink: AudioSink,
+    private readonly mix: (stems: SongStems) => Promise<Mixdown> = mixStems,
+  ) {
     super();
   }
 
@@ -109,23 +108,7 @@ export class BackingPlayer extends EventEmitter {
     const key = this.cacheKey(songId, stems);
     const hit = this.cache.get(songId);
     if (hit && hit.key === key) return hit;
-    const read = async (f?: string) => {
-      if (!f) return null;
-      const buf = await fs.promises.readFile(f);
-      const audio: MonoAudio = f.toLowerCase().endsWith('.mp3') ? await decodeMp3(buf) : decodeWav(buf);
-      return resample(audio, OUTPUT_RATE);
-    };
-    const [base, click, cue] = await Promise.all([read(stems.base), read(stems.click), read(stems.cue)]);
-    if (!base && !click && !cue) throw new Error('Nessuna traccia trovata per questo brano');
-    const frames = Math.max(base?.length ?? 0, click?.length ?? 0, cue?.length ?? 0);
-    const pcm = new Float32Array(frames * 2);
-    for (let i = 0; i < frames; i++) {
-      const l = (click?.[i] ?? 0) + (cue?.[i] ?? 0);
-      pcm[i * 2] = l > 1 ? 1 : l < -1 ? -1 : l;
-      pcm[i * 2 + 1] = base?.[i] ?? 0;
-    }
-    const loaded: Loaded = { key, pcm, frames, stems: { base: !!base, click: !!click, cue: !!cue }, clickPeak: peak(click) || peak(cue) };
-    this.cache.set(songId, loaded);
+    const loaded: Loaded = { key, ...(await this.mix(stems)) };    this.cache.set(songId, loaded);
     // Keep memory bounded: current + next song are enough
     while (this.cache.size > 3) this.cache.delete(this.cache.keys().next().value!);
     return loaded;
