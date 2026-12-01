@@ -95,6 +95,8 @@ for (const f of ['AURA 18.vbs', 'Ferma AURA 18.vbs']) {
   fs.writeFileSync(path.join(stage, f), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]));
 }
 fs.copyFileSync(rel('installer', 'aura18.ico'), path.join(stage, 'aura18.ico'));
+// GPL-3.0: the license text travels with the program
+fs.copyFileSync(rel('LICENSE'), path.join(stage, 'LICENSE.txt'));
 
 step('Compilazione dell\'installer (Inno Setup)');
 execFileSync(

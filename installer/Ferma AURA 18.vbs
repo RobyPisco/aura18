@@ -1,5 +1,5 @@
 ' Stops the AURA 18 server of THIS installation (only the node.exe shipped with it,
-' never other Node programs). Saved in the Windows (ANSI) encoding: Windows Script Host does not read UTF-8. "/quiet" = no message (used by the uninstaller and updates).
+' never other Node programs). Kept as UTF-8 here; the installer build ships it as UTF-16 (what Windows Script Host reads). "/quiet" = no message (used by the uninstaller and updates).
 Option Explicit
 
 Dim fso, appDir, nodeExe, wmi, procs, p, stopped, quiet, i
@@ -26,7 +26,7 @@ Next
 
 If Not quiet Then
   If stopped > 0 Then
-    MsgBox Pick("AURA 18 è stato fermato.", "AURA 18 se ha detenido.", "AURA 18 has been stopped."), vbInformation, "AURA 18"
+    MsgBox Pick("AURA 18 Ã¨ stato fermato.", "AURA 18 se ha detenido.", "AURA 18 has been stopped."), vbInformation, "AURA 18"
   Else
     MsgBox Pick("AURA 18 non era in esecuzione.", "AURA 18 no se estaba ejecutando.", "AURA 18 was not running."), vbInformation, "AURA 18"
   End If

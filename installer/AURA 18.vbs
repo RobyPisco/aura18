@@ -2,7 +2,7 @@
 ' One AURA per computer: if the server is already running (or still starting) it is not
 ' started again, and if its window is already open it is brought to the front instead of
 ' opening another one. "/server-only" = start the server, open nothing.
-' Saved in the Windows (ANSI) encoding: Windows Script Host does not read UTF-8.
+' Kept as UTF-8 here; scripts/build-installer.mjs ships it as UTF-16 (what Windows Script Host reads).
 Option Explicit
 
 Dim sh, fso, Q, appDir, dataDir, recDir, basiDir, nodeExe, serverJs, logFile, url, serverOnly, i, waited
@@ -56,7 +56,7 @@ If Not IsUp() Then
 End If
 
 If Not serverOnly Then
-  ' Window already open: bring it to the front (title "AURA 18 · ..."; the trailing space
+  ' Window already open: bring it to the front (title "AURA 18 Â· ..."; the trailing space
   ' keeps a File Explorer window on the "AURA 18" folder from matching)
   If Not sh.AppActivate("AURA 18 ") Then OpenApp
 End If
@@ -118,7 +118,7 @@ Function Msg(key)
   Select Case key
     Case "NotStarted"
       If lang = &H10 Then
-        Msg = "AURA 18 non si è avviato entro 20 secondi."
+        Msg = "AURA 18 non si Ã¨ avviato entro 20 secondi."
       ElseIf lang = &H0A Then
         Msg = "AURA 18 no se ha iniciado en 20 segundos."
       Else
