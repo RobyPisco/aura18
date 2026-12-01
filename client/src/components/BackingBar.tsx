@@ -121,7 +121,7 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
           ))}
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="text-sm font-semibold text-white truncate">
               {playing ? tr("In riproduzione") : tr("Basi")}
               {songId && (
@@ -131,7 +131,7 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
                 </span>
               )}
             </span>
-            <span className="text-xs tabular-nums text-slate-300 shrink-0">
+            <span className="text-xs tabular-nums text-slate-300">
               {playing ? `${formatDuration(pos)} / ${formatDuration(dur)}` : hasStems ? `${missing.length ? `manca ${missing.join(', ')}` : tr("base, click e cue pronti")}` : tr("nessuna base per questo brano")}
             </span>
           </div>

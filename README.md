@@ -4,6 +4,12 @@
 
 *Italiano più sotto: [vai alla sezione in italiano](#italiano).*
 
+<p align="center">
+  <img src="docs/screenshots/stage-setlist.png" alt="AURA 18 on the PC: setlist with the backing tracks bar" width="68%">
+  &nbsp;
+  <img src="docs/screenshots/phone-monitor.png" alt="A musician's personal in-ear mix on the phone" width="24%">
+</p>
+
 > AURA 18 is an independent project. It is not affiliated with, endorsed by or connected to Behringer or Music Tribe. "Behringer", "X Air" and "XR18" are trademarks of their owners and are used only to say which mixer AURA 18 works with.
 
 ## What it does
@@ -15,8 +21,25 @@
 - **More.** 18-track recorder and virtual soundcheck, tuner and analyser, sampler pads, DMX/Art-Net lights, MIDI.
 - **Languages.** Italian, English and Spanish; every device picks its own.
 
-## Requirements
+## Screenshots
 
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/phone-monitor.png" alt="Personal monitor mix on a phone"><br><sub><b>Personal mix on the phone.</b> Big faders, mute, "More me".</sub></td>
+    <td width="33%"><img src="docs/screenshots/phone-settings.png" alt="Musician's mix settings on a phone"><br><sub><b>Your mix.</b> Star your channels, hide the ones you don't need, make groups; the language is chosen here too.</sub></td>
+    <td width="33%"><img src="docs/screenshots/phone-stage.png" alt="Stage view with the backing tracks on a phone"><br><sub><b>The singer's phone.</b> Hold Play for one second to start the backing tracks.</sub></td>
+  </tr>
+</table>
+
+| | |
+|---|---|
+| ![In-ear templates](docs/screenshots/iem-templates.png)<br><sub><b>In-ear templates.</b> The sound engineer decides before the gig what each in-ear mix shows and allows.</sub> | ![Teleprompter](docs/screenshots/teleprompter.png)<br><sub><b>Teleprompter.</b> The lyrics follow the backing track through time anchors.</sub> |
+| ![Music stand](docs/screenshots/music-stand.png)<br><sub><b>Music stand.</b> Chords, transposition per instrument, handwritten notes, Bluetooth pedals.</sub> | ![Setlist](docs/screenshots/stage-setlist.png)<br><sub><b>Setlist and backing tracks.</b> Repertoire, setlists with breaks and encores, print.</sub> |
+| ![Mixer](docs/screenshots/mixer.png)<br><sub><b>Mixer console.</b> Every channel of the XR18, with meters and EQ curves.</sub> | ![Channel view](docs/screenshots/channel.png)<br><sub><b>Channel view.</b> Parametric EQ over the live RTA.</sub> |
+
+*Screenshots taken in demo mode, with the example songs that ship with AURA 18.*
+
+## Requirements
 - Windows 10 or 11 (64-bit) on the computer connected to the mixer.
 - A Behringer XR18 on the same network (Ethernet or Wi-Fi) for the mixer control.
 - For backing tracks and recording: the XR18 connected with the USB cable and the **"X-AIR USB Audio Driver"** from the [official XR18 page](https://www.behringer.com/products/0605-AAD). The installer warns you if it is missing.
@@ -62,6 +85,10 @@ Monorepo: `shared/` (types, mixer maths, translations), `server/` (Node.js: XR18
 - **Mixer.** Canali, EQ con RTA, dinamiche, effetti, routing, snapshot, scene `.scn` di X-Air Edit, profili, annulla per persona e "Ripristina tutto".
 - **E poi.** Registratore a 18 tracce e soundcheck virtuale, accordatore e analizzatore, campionatore, luci DMX/Art-Net, MIDI.
 - **Lingue.** Italiano, inglese e spagnolo; ogni dispositivo sceglie la sua.
+
+### Schermate
+
+Le schermate sono nella [sezione Screenshots](#screenshots) qui sopra (l'app è mostrata in inglese; si usa anche in italiano e spagnolo).
 
 ### Requisiti
 

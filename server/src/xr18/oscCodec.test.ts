@@ -74,12 +74,12 @@ test('Ultimate Guitar chords-over-lyrics converter produces valid ChordPro', () 
   const ug = [
     '[Verse 1]',
     'Am           F          C        G',
-    'Nel blu dipinto di blu felice di stare lassu',
+    'Una canzone di prova scritta per i test di AURA',
     'Dm      G7',
   ].join('\n');
   const cho = convertUltimateGuitarToChordPro(ug);
   assert.ok(cho.includes('{Verse 1}'));
-  assert.ok(cho.includes('[Am]Nel blu'));
+  assert.ok(cho.includes('[Am]Una canzone'));
   assert.ok(cho.includes('[F]'));
   assert.ok(cho.includes('[Dm]  [G7]'));
 });

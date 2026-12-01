@@ -716,7 +716,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                     {segs.map((seg, sIdx) => (
                       <span key={sIdx} className="inline-flex flex-col mr-0.5">
                         <span
-                          className={`text-[0.78em] font-mono-num font-bold leading-tight min-h-[1.1em] ${
+                          className={`text-[0.78em] font-mono-num font-bold leading-tight min-h-[1.1em] pr-[0.6em] ${
                             darkStage ? 'text-cyan-400' : 'text-blue-700'
                           }`}
                         >

@@ -722,7 +722,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     className="h-10 px-5 rounded-xl bg-slate-100 hover:bg-white text-slate-950 text-xs font-black tracking-wider flex items-center gap-2 cursor-pointer"
                   >
                     <Square className="w-3.5 h-3.5 fill-current text-red-600" />
-                    STOP &amp; SALVA WAV
+                    {tr('STOP & SALVA WAV')}
                   </button>
                 </>
               )}
@@ -1003,7 +1003,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                         }`}
                       >
                         {vscPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                        {vscPlaying ? 'PAUSA' : 'RIPRODUCI 18 TRACCE'}
+                        {vscPlaying ? tr('PAUSA') : tr('RIPRODUCI 18 TRACCE')}
                       </button>
                       <span className="font-mono-num text-xs text-cyan-300 px-2">
                         {formatDuration(vscTime)} / {formatDuration(selectedSession.durationSec)}

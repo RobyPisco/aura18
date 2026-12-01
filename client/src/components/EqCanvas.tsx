@@ -256,7 +256,7 @@ export const EqCanvas: React.FC<EqCanvasProps> = ({
                 : 'bg-[#141a27] text-slate-400 border-white/10 hover:text-white'
             }`}
           >
-            EQ {eqOn ? 'ATTIVO' : 'BYPASS'}
+            EQ {eqOn ? tr('ATTIVO') : 'BYPASS'}
           </button>
 
           {onToggleHpf && (

@@ -14,113 +14,110 @@ const MAX_PDF_BYTES = 40 * 1024 * 1024;
 const pdfFile = (songId: string) => path.join(PDF_DIR, `${songId.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`);
 
 function createSeedShow(): ShowState {
+  // Example songs written for AURA 18 (titles, lyrics and chords are original: no third-party lyrics)
   const songs: Song[] = [
     {
       id: 'song-1',
-      title: 'Alba Chiara',
-      artist: 'Vasco Rossi',
+      title: 'Midnight Highway',
+      artist: 'The Example Band',
+      key: 'Am',
+      startNote: 'A3',
+      whoStarts: 'Piano + Voce',
+      countIn: '1-2-3-4',
+      bpm: 92,
+      timeSig: '4/4',
+      durationSec: 236,
+      notes: 'Piano e voce da soli. Batteria entra al 2° ritornello.',
+      syncDelayBpm: true,
+      lyricsChords: `{Intro}
+[Am]   [F]   [C]   [G]
+
+{Strofa 1}
+[Am]Headlights on the [F]empty road
+[C]Every mile a [G]story told
+[Am]Radio is [F]playing low
+[C]Somewhere only [G]we can go
+
+{Ritornello}
+[F]Ride the midnight [C]highway
+[G]Till the morning [Am]light
+[F]Leave the city [C]sleeping
+[G]We are young to[Am]night`,
+    },
+    {
+      id: 'song-2',
+      title: 'Neon Rain',
+      artist: 'The Example Band',
+      key: 'E',
+      startNote: 'E3',
+      whoStarts: 'Chitarra',
+      countIn: '1-2-3-4',
+      bpm: 120,
+      timeSig: '4/4',
+      durationSec: 214,
+      notes: 'Chitarra apre con il riff. Delay a tempo sulla voce.',
+      syncDelayBpm: true,
+      lyricsChords: `{Intro}
+[E]   [B]   [C#m]   [A]
+
+{Strofa 1}
+[E]Colours on the [B]window pane
+[C#m]Dancing in the [A]neon rain
+[E]Every light a [B]different name
+[C#m]Nothing ever [A]looks the same
+
+{Ritornello}
+[A]Let it fall, let it [E]shine
+[B]Every drop is a [C#m]sign`,
+    },
+    {
+      id: 'song-3',
+      title: 'Paper Boats',
+      artist: 'The Example Band',
       key: 'G',
       startNote: 'G3',
-      whoStarts: 'Piano + Voce',
+      whoStarts: 'Chitarra acustica',
       countIn: 'Libero (ad lib)',
       bpm: 78,
       timeSig: '4/4',
       durationSec: 245,
-      notes: 'Attacca piano + voce. Batteria entra al 2° ritornello.',
-      syncDelayBpm: true,
-      lyricsChords: `{Intro}
-[G]   [D/F#]   [Em]   [D]   [C]   [G/B]   [Am7]   [D7]
-
-{Strofa 1}
-[G]Respiri piano per [D/F#]non far rumore
-[Em]Ti addormenti di [D]sera ti risvegli col sole
-[C]Sei chiara come un'al[G/B]ba
-Sei fresca come l'a[Am7]ria [D7]
+      notes: 'Acustica e voce. Tutti dentro alla seconda strofa.',
+      syncDelayBpm: false,
+      lyricsChords: `{Strofa 1}
+[G]We made paper [D]boats in May
+[Em]Let the river [C]take them away
+[G]Every one a [D]wish we made
+[Em]Floating where the [C]children played
 
 {Ritornello}
-[G]E quando guardi con quegli [D/F#]occhi grandi
-[Em]Forse un po' troppo [D]sinceri, sinceri
-[C]Si vede quello che [G/B]pensi
-Quello che [Am7]sogni [D7]`,
-    },
-    {
-      id: 'song-2',
-      title: 'Hotel California',
-      artist: 'Eagles',
-      key: 'Bm',
-      startNote: 'B2',
-      whoStarts: 'Chitarra 12 corde',
-      countIn: '1-2-3-4',
-      bpm: 75,
-      timeSig: '4/4',
-      durationSec: 390,
-      notes: 'Chitarra acustica 12 corde intro. Delay stereo a tempo!',
-      syncDelayBpm: true,
-      lyricsChords: `{Intro}
-[Bm]  [F#7]  [A]  [E]  [G]  [D]  [Em]  [F#7]
-
-{Strofa 1}
-[Bm]On a dark desert highway, [F#7]cool wind in my hair
-[A]Warm smell of colitas, [E]rising up through the air
-[G]Up ahead in the distance, [D]I saw a shimmering light
-[Em]My head grew heavy and my sight grew dim
-[F#7]I had to stop for the night
-
-{Ritornello}
-[G]Welcome to the Hotel Cali[D]fornia
-Such a [F#7]lovely place (such a lovely place), such a [Bm]lovely face`,
-    },
-    {
-      id: 'song-3',
-      title: 'Don’t Stop Believin’',
-      artist: 'Journey',
-      key: 'E',
-      startNote: 'E3',
-      whoStarts: 'Tastiera',
-      countIn: '4 battute piano',
-      bpm: 119,
-      timeSig: '4/4',
-      durationSec: 251,
-      notes: 'Tastiera apre da sola. Basso entra a battuta 5.',
-      syncDelayBpm: true,
-      lyricsChords: `{Intro Piano}
-[E]   [B]   [C#m]   [A]   [E]   [B]   [G#m]   [A]
-
-{Strofa 1}
-[E]Just a small town [B]girl
-[C#m]Livin' in a [A]lonely world
-[E]She took the midnight [B]train goin' [G#m]anywhere [A]
-
-{Ritornello}
-[E]Don't stop be[B]lievin'
-[C#m]Hold on to that [A]feelin'`,
+[C]Sail away, [G]sail away
+[D]Bring them home some [Em]other day`,
     },
     {
       id: 'song-4',
-      title: 'Superstition',
-      artist: 'Stevie Wonder',
-      key: 'Em',
-      startNote: 'E2',
+      title: 'Last Train Home',
+      artist: 'The Example Band',
+      key: 'Dm',
+      startNote: 'D2',
       whoStarts: 'Batteria',
-      countIn: '4 battute groove',
-      bpm: 100,
+      countIn: '2 battute groove',
+      bpm: 104,
       timeSig: '4/4',
-      durationSec: 266,
-      notes: 'Batteria 4 battute dry, poi Clavinet + Sax!',
+      durationSec: 228,
+      notes: 'Batteria 2 battute da sola, poi basso e tastiere.',
       syncDelayBpm: false,
-      lyricsChords: `{Groove Funk}
-[Em7]  (riff costante)
+      lyricsChords: `{Groove}
+[Dm7]  (riff di basso)
 
 {Strofa 1}
-[Em7]Very superstitious, writing's on the wall
-[Em7]Very superstitious, ladders bout' to fall
+[Dm7]Station clock is running late
+[Dm7]Coffee cold and nothing on my plate
 
-{Bridge}
-[B7]When you believe in [C7]things that you don't [B7]understand
-Then you [A7]suffer, [B7]superstition ain't the [Em7]way`,
+{Ritornello}
+[Bb]Last train [C]home, don't leave without [Dm7]me
+[Bb]Last train [C]home, it's where I want to [Dm7]be`,
     },
   ];
-
   const setlists: Setlist[] = [
     {
       id: 'set-1',

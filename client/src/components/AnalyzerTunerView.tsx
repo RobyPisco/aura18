@@ -482,7 +482,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                     }`}
                   >
                     <VolumeX className="w-3.5 h-3.5" />
-                    {tunerStrip.on ? tr("Muta Canale") : 'CANALE MUTATO'}
+                    {tunerStrip.on ? tr("Muta Canale") : tr('CANALE MUTATO')}
                   </button>
                 )}
               </div>

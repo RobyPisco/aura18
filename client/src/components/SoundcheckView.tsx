@@ -188,7 +188,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                 <div className="text-xs font-bold flex items-center justify-between">
                   {tr("Automix Bilanciamento")}
                   <span className={`px-1.5 py-0.5 rounded text-[9px] ${state.automixOn ? 'bg-cyan-400 text-slate-950' : 'bg-white/10'}`}>
-                    {state.automixOn ? 'ATTIVO' : 'OFF'}
+                    {state.automixOn ? tr('ATTIVO') : 'OFF'}
                   </span>
                 </div>
                 <p className="text-[10px] opacity-80 mt-1">
@@ -208,7 +208,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                 <div className="text-xs font-bold flex items-center justify-between">
                   {tr("Auto-FX Annunci")}
                   <span className={`px-1.5 py-0.5 rounded text-[9px] ${state.autoFxSpeechOn ? 'bg-emerald-400 text-slate-950' : 'bg-white/10'}`}>
-                    {state.autoFxDuckingActive ? 'DUCKING' : state.autoFxSpeechOn ? 'ATTIVO' : 'OFF'}
+                    {state.autoFxDuckingActive ? 'DUCKING' : state.autoFxSpeechOn ? tr('ATTIVO') : 'OFF'}
                   </span>
                 </div>
                 <p className="text-[10px] opacity-80 mt-1">

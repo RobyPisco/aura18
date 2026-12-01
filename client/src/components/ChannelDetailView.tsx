@@ -579,7 +579,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                             : 'bg-[#141a27] text-slate-300 border-white/10'
                         }`}
                       >
-                        SORGENTE: {strip.preamp.usbReturn ? 'USB PLAYBACK' : 'ANALOG IN'}
+                        {tr("SORGENTE:")} {strip.preamp.usbReturn ? 'USB PLAYBACK' : 'ANALOG IN'}
                       </button>
                     </div>
                   </div>

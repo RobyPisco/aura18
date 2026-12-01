@@ -112,7 +112,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
                 : 'bg-[#121724] text-slate-400 border-white/10'
             }`}
           >
-            GEQ 31 BANDE: {eqOn ? 'ATTIVO' : 'BYPASS'}
+            {tr('GEQ 31 BANDE:')} {eqOn ? tr('ATTIVO') : 'BYPASS'}
           </button>
 
           {onToggleRtaFollow && (

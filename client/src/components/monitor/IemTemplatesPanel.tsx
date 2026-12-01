@@ -312,7 +312,7 @@ export const IemTemplatesPanel: React.FC<IemTemplatesPanelProps> = ({
                   {tr("Nuovo modello")}
                 </button>
                 <span className="text-[13px]" style={{ color: T.muted }}>
-                  oppure
+                  {tr("oppure")}
                 </span>
                 <select
                   value={fromBus}
