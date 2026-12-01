@@ -302,6 +302,7 @@ app.get('/api/show', (_req, res) => {
 app.post('/api/show/songs', (req, res) => {
   const song = setlistStore.upsertSong(req.body);
   broadcast({ type: 'show_updated', show: setlistStore.getState() });
+  backing.rescan(); // the backing files are matched by title
   res.json({ song, show: setlistStore.getState() });
 });
 
@@ -351,6 +352,7 @@ app.delete('/api/show/songs/:id/pdf', (req, res) => {
 app.delete('/api/show/songs/:id', (req, res) => {
   setlistStore.deleteSong(req.params.id);
   broadcast({ type: 'show_updated', show: setlistStore.getState() });
+  backing.rescan();
   res.json({ ok: true, show: setlistStore.getState() });
 });
 

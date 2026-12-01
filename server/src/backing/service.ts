@@ -95,15 +95,32 @@ export class BackingService extends EventEmitter {
   }
 
   public rescan(): void {
-    this.scan = scanBackingDir(this.deps.dir, this.deps.getShow().songs);
+    this.scanNow();
     this.emitState();
   }
 
+  /** Songs as seen by the last scan: files are matched by title, so a new/renamed song needs a new scan */
+  private songsSig = '';
+
+  private scanNow(): void {
+    const songs = this.deps.getShow().songs;
+    this.songsSig = songs.map((s) => `${s.id}\u0000${s.title}`).join('\u0001');
+    this.scan = scanBackingDir(this.deps.dir, songs);
+  }
+
+  /** Re-match the folder when songs were added, renamed or removed (whatever the way) */
+  private ensureFresh(): void {
+    const sig = this.deps.getShow().songs.map((s) => `${s.id}\u0000${s.title}`).join('\u0001');
+    if (sig !== this.songsSig) this.scanNow();
+  }
+
   public stemsFor(songId: string): SongStems {
+    this.ensureFresh();
     return this.scan.bySong.get(songId) ?? {};
   }
 
   public getState(): BackingState {
+    this.ensureFresh();
     const p = this.player?.getState();
     const library: BackingState['library'] = {};
     for (const [id, s] of this.scan.bySong) library[id] = { base: !!s.base, click: !!s.click, cue: !!s.cue };

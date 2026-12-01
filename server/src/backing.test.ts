@@ -397,3 +397,22 @@ test('Resampling 44.1 -> 48 kHz keeps a tone clean (windowed sinc, not linear)',
   const snr = 10 * Math.log10(ref / err);
   assert.ok(snr > 60, `error ${snr.toFixed(1)} dB below the signal`);
 });
+test('A song created after the files were copied finds its backing tracks by itself', async () => {
+  const { BackingService } = await import('./backing/service.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-late-'));
+  for (const r of ['base', 'click', 'cue']) fs.writeFileSync(path.join(dir, `Simply the Best - ${r}.mp3`), '');
+  const show = { songs: [] as { id: string; title: string }[], setlists: [], activeSetlistId: null, activeSongId: null };
+  const svc = new BackingService({
+    dir,
+    getShow: () => show as never,
+    activateSong: () => null,
+    mixer: { isLive: () => false, usbReturn: () => null, mainLr: async () => null },
+    createSink: async () => fakeSink(),
+  });
+  await svc.init();
+  assert.equal(svc.getState().unmatched.length, 3);
+  show.songs.push({ id: 'stb', title: 'Simply the Best' }); // created afterwards, no rescan asked
+  assert.deepEqual(svc.getState().library.stb, { base: true, click: true, cue: true });
+  assert.equal(svc.getState().unmatched.length, 0);
+  svc.dispose();
+});
