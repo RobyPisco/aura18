@@ -1,6 +1,7 @@
 {
   "name": "aura18",
   "version": "0.2.0",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "description": "AURA 18 — Suite Live Pro-Audio dedicata al Behringer X Air XR18",
   "workspaces": [
