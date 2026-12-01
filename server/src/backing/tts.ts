@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +46,7 @@ export class WindowsSpeech implements SpeechEngine {
           'powershell.exe',
           ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', SCRIPT],
           { env: { ...process.env, AURA_TTS_TEXT: text, AURA_TTS_OUT: tmp }, windowsHide: true, timeout: 20000 },
-          (err) => (err ? reject(new Error('La voce di Windows non ha risposto')) : resolve()),
+          (err) => (err ? reject(new Error(tk('La voce di Windows non ha risposto'))) : resolve()),
         );
       });
       fs.renameSync(tmp, file);

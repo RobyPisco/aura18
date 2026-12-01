@@ -7,8 +7,7 @@ import {
   type PanelWidget,
   type ShowState,
   type Song,
-  formatDb,
-} from '@aura18/shared';
+  formatDb, tr } from '@aura18/shared';
 import { SlidersHorizontal, Plus, Settings2, Radio, Trash2 } from 'lucide-react';
 import { Fader } from './Fader';
 
@@ -98,7 +97,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
       const strip =
         state.channels.find((c) => c.id === w.targetId) ??
         (w.targetId === 'lr' ? state.lr : undefined);
-      if (strip) onChangeParam(strip.id, 'on', !strip.on, `Panel Mute ${strip.name}`);
+      if (strip) onChangeParam(strip.id, 'on', !strip.on, tr("Panel Mute {name}", { name: strip.name }));
     } else if (w.actionType === 'trigger_pad' && pressed && w.targetId) {
       fetch(`/api/sampler/trigger/${w.targetId}`, { method: 'POST' }).catch(() => {});
     } else if (w.actionType === 'light_blinder') {
@@ -110,7 +109,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
     } else if (w.actionType === 'light_fog' && pressed && lighting) {
       onPatchLighting({ fogActive: !lighting.fogActive });
     } else if (w.actionType === 'fader_strip' && w.targetId && val !== undefined) {
-      onChangeParam(w.targetId, 'fader', val, `Panel Fader ${w.label}`);
+      onChangeParam(w.targetId, 'fader', val, tr("Panel Fader {label}", { label: w.label }));
     }
   };
 
@@ -188,7 +187,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
     const w: PanelWidget = {
       id: `w-${Date.now()}`,
       kind,
-      label: kind === 'fader' ? 'Nuovo Fader' : 'Nuovo Pulsante',
+      label: kind === 'fader' ? tr("Nuovo Fader") : tr("Nuovo Pulsante"),
       color: '#06b6d4',
       colSpan: 1,
       actionType: kind === 'fader' ? 'fader_strip' : 'mute_strip',
@@ -218,7 +217,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
             ))}
           </select>
           <span className="text-[11px] text-slate-400 hidden sm:inline">
-            Controller MIDI rilevati: <strong className="text-emerald-300">{midiInputsCount}</strong>
+            {tr("Controller MIDI rilevati:")} <strong className="text-emerald-300">{midiInputsCount}</strong>
           </span>
         </div>
 
@@ -230,14 +229,14 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
                 onClick={() => addWidget('button')}
                 className="px-2.5 py-1.5 rounded-lg bg-[#151c2c] text-cyan-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Pulsante
+                <Plus className="w-3.5 h-3.5" /> {tr("Pulsante")}
               </button>
               <button
                 type="button"
                 onClick={() => addWidget('fader')}
                 className="px-2.5 py-1.5 rounded-lg bg-[#151c2c] text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Fader
+                <Plus className="w-3.5 h-3.5" /> {tr("Fader")}
               </button>
             </>
           )}
@@ -252,7 +251,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
             }`}
           >
             <Radio className="w-3.5 h-3.5 text-purple-400" />
-            Mappa MIDI Brani
+            {tr("Mappa MIDI Brani")}
           </button>
 
           <button
@@ -268,7 +267,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
             }`}
           >
             <Settings2 className="w-3.5 h-3.5" />
-            {editMode ? 'Fine Modifica' : 'Personalizza & MIDI Learn'}
+            {editMode ? tr("Fine Modifica") : tr("Personalizza & MIDI Learn")}
           </button>
         </div>
       </div>
@@ -279,14 +278,14 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-white">
-                Mappa MIDI per Brano (Tastiere, Line 6 Helix, Kemper, MainStage)
+                {tr("Mappa MIDI per Brano (Tastiere, Line 6 Helix, Kemper, MainStage)")}
               </h3>
               <p className="text-xs text-slate-400">
-                Assegna un Program Change (0–127) a ogni brano: viene inviato automaticamente via USB-MIDI appena selezioni il brano.
+                {tr("Assegna un Program Change (0–127) a ogni brano: viene inviato automaticamente via USB-MIDI appena selezioni il brano.")}
               </p>
             </div>
             <span className="text-xs text-purple-300 font-mono-num">
-              Uscite MIDI: {midiOutputs.length}
+              {tr("Uscite MIDI:")} {midiOutputs.length}
             </span>
           </div>
 
@@ -303,7 +302,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
                     <span className="text-slate-400 ml-2">({song.key} · {song.bpm} BPM)</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-slate-400">Program Change:</span>
+                    <span className="text-slate-400">{tr("Program Change:")}</span>
                     <input
                       type="number"
                       min={0}
@@ -355,14 +354,14 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
                   className="rounded-2xl bg-[#0d1320] border border-cyan-400/40 p-4 flex flex-col justify-center"
                 >
                   <div className="text-[10px] uppercase tracking-widest text-cyan-400 font-bold">
-                    Brano Attuale
+                    {tr("Brano Attuale")}
                   </div>
                   <div className="text-2xl font-extrabold text-white truncate">
                     {activeSong?.title ?? '—'}
                   </div>
                   <div className="text-xs text-slate-400 mt-1">
                     {activeSong ? `${activeSong.key} · ${activeSong.bpm} BPM` : ''}
-                    {nextSong ? `  |  Prossimo: ${nextSong.title}` : ''}
+                    {nextSong ? tr("  |  Prossimo: {title}", { title: nextSong.title }) : ''}
                   </div>
                 </div>
               );
@@ -403,7 +402,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
                           isLearning ? 'bg-amber-400 text-slate-950 animate-pulse' : 'bg-[#1a2336] text-purple-300'
                         }`}
                       >
-                        {isLearning ? 'Muovi MIDI…' : 'MIDI Learn'}
+                        {isLearning ? tr("Muovi MIDI…") : tr("MIDI Learn")}
                       </button>
                       <button
                         type="button"
@@ -454,7 +453,7 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
                         isLearning ? 'bg-amber-400 text-slate-950 animate-pulse' : 'bg-[#1a2336] text-purple-300'
                       }`}
                     >
-                      {isLearning ? 'Premi MIDI…' : 'MIDI Learn'}
+                      {isLearning ? tr("Premi MIDI…") : tr("MIDI Learn")}
                     </button>
                     <button
                       type="button"

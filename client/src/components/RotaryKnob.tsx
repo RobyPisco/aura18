@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 
+import { tr } from '@aura18/shared';
 interface RotaryKnobProps {
   value: number; // 0..1
   onChange: (val: number) => void;
@@ -82,7 +83,7 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
         onDoubleClick={() => onChange(defaultValue)}
         className="relative cursor-ns-resize touch-none"
         style={{ width: size, height: size }}
-        title="Trascina su/giù · Shift per precisione · Doppio clic per reset"
+        title={tr("Trascina su/giù · Shift per precisione · Doppio clic per reset")}
       >
         <svg width={size} height={size} className="overflow-visible">
           {/* Track */}

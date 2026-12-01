@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 
+import { tr } from '@aura18/shared';
 interface FaderProps {
   value: number; // 0..1
   onChange: (val: number) => void;
@@ -118,7 +119,7 @@ export const Fader: React.FC<FaderProps> = ({
         onPointerUp={onPointerUp}
         onDoubleClick={onDoubleClick}
         className="fader-track-box relative w-9 flex justify-center cursor-ns-resize touch-none"
-        title="Trascina · Doppio clic per 0.0 dB"
+        title={tr("Trascina · Doppio clic per 0.0 dB")}
       >
         {/* Recessed slot */}
         <div className="my-[14px] w-1.5 rounded-full bg-[#06080c] border border-white/5 shadow-inner relative overflow-hidden">
@@ -214,7 +215,7 @@ export const Fader: React.FC<FaderProps> = ({
         {clampedMeterR === null && (
           <div
             className="relative w-[4px] h-full rounded-[2px] bg-[#070a0f] border border-white/[0.04] overflow-hidden"
-            title="Gain Reduction (Compressore)"
+            title={tr("Gain Reduction (Compressore)")}
           >
             <div
               className="absolute top-0 left-0 right-0 bg-amber-400 transition-[height] duration-75"

@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { formatDb } from '@aura18/shared';
+import { formatDb, tr } from '@aura18/shared';
 
 /** Fader position of 0.0 dB on the XR18 fader law */
 export const UNITY = 0.75;
@@ -126,7 +126,7 @@ export const MonitorFader: React.FC<MonitorFaderProps> = ({
       aria-valuemin={0}
       aria-valuemax={1}
       aria-valuenow={Number(v.toFixed(3))}
-      aria-valuetext={locked ? `${valueText(v)}, bloccato dal fonico` : valueText(v)}
+      aria-valuetext={locked ? tr("{v0}, bloccato dal fonico", { v0: valueText(v) }) : valueText(v)}
       aria-disabled={locked || undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

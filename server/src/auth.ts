@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import type { IncomingMessage } from 'node:http';
 import type { NextFunction, Request, Response } from 'express';
 import type { BandDevice } from '@aura18/shared';
@@ -106,8 +107,8 @@ export function apiAccessMiddleware(devices: DeviceStore) {
     res.status(have === 'public' ? 401 : 403).json({
       error:
         have === 'public'
-          ? 'Dispositivo non autorizzato: collegati alla band con il PIN.'
-          : 'Questo dispositivo non ha i permessi per questa operazione.',
+          ? tk('Dispositivo non autorizzato: collegati alla band con il PIN.')
+          : tk('Questo dispositivo non ha i permessi per questa operazione.'),
     });
   };
 }

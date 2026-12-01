@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { ProfileParts, ProfileSummary } from '@aura18/shared';
 import { Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 
+import { tr, type Txt, getLocale } from '@aura18/shared';
 const T = {
   panel: '#1a1c21',
   row: '#202228',
@@ -15,19 +16,22 @@ const T = {
 };
 
 const PART_LABELS: Array<{ key: keyof ProfileParts; label: string; hint: string }> = [
-  { key: 'mixer', label: 'Mix e mixer', hint: 'Canali, EQ, dinamiche, send, effetti, routing' },
-  { key: 'monitor', label: 'Monitor e modelli in-ear', hint: 'Modelli, assegnazione ai mix, protezioni' },
-  { key: 'devices', label: 'Band e dispositivi', hint: 'Ruoli e mix dei telefoni già abbinati' },
-  { key: 'lighting', label: 'Luci e pannelli', hint: 'Scene, fixture, pannelli di controllo e MIDI' },
+  { key: 'mixer', label: tr("Mix e mixer"), hint: tr("Canali, EQ, dinamiche, send, effetti, routing") },
+  { key: 'monitor', label: tr("Monitor e modelli in-ear"), hint: tr("Modelli, assegnazione ai mix, protezioni") },
+  { key: 'devices', label: tr("Band e dispositivi"), hint: tr("Ruoli e mix dei telefoni già abbinati") },
+  { key: 'lighting', label: tr("Luci e pannelli"), hint: tr("Scene, fixture, pannelli di controllo e MIDI") },
 ];
 
 const when = (ts: number) =>
-  new Date(ts).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  new Date(ts).toLocaleString(getLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((data as { error?: string }).error ?? `Errore ${r.status}`);
+  if (!r.ok) {
+    const err = (data as { error?: Txt }).error;
+    throw new Error(err ? tr(err) : tr("Errore {status}", { status: r.status }));
+  }
   return data as T;
 }
 
@@ -70,7 +74,7 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     run(async () => {
       const d = await api<{ profile: ProfileSummary }>('/api/profiles', { method: 'POST', body: JSON.stringify({ name }) });
       setName('');
-      return `Profilo “${d.profile.name}” salvato.`;
+      return tr("Profilo “{name}” salvato.", { name: d.profile.name });
     });
 
   const load = (id: string, parts: ProfileParts) =>
@@ -79,24 +83,24 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       setLoading(null);
       const names = PART_LABELS.filter((p) => d.loaded[p.key]).map((p) => p.label.toLowerCase());
       return names.length
-        ? `Caricato: ${names.join(', ')}.${d.loaded.mixer ? ' Il mixer si sta aggiornando, poi AURA lo rilegge per conferma.' : ''}`
-        : 'Niente da caricare.';
+        ? tr("Caricato: {parts}.", { parts: names.join(', ') }) + (d.loaded.mixer ? ' ' + tr("Il mixer si sta aggiornando, poi AURA lo rilegge per conferma.") : '')
+        : tr('Niente da caricare.');
     });
 
   const pill = 'h-10 px-3 rounded-lg text-[14px] cursor-pointer disabled:opacity-40 disabled:cursor-default';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Profili">
-      <button type="button" aria-label="Chiudi" onClick={onClose} className="absolute inset-0 bg-black/60 cursor-default" />
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={tr("Profili")}>
+      <button type="button" aria-label={tr("Chiudi")} onClick={onClose} className="absolute inset-0 bg-black/60 cursor-default" />
       <div className="relative w-full sm:max-w-2xl sm:max-h-[90dvh] flex flex-col sm:rounded-2xl border border-white/10 shadow-2xl" style={{ background: T.panel, color: T.text }}>
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b" style={{ borderColor: T.line }}>
           <div>
-            <h2 className="text-[18px] font-semibold">Profili</h2>
+            <h2 className="text-[18px] font-semibold">{tr("Profili")}</h2>
             <p className="text-[13px]" style={{ color: T.muted }}>
-              Salva tutta la configurazione con un nome, per esempio “Pub piccolo” o “Festival”, e ricaricala quando serve.
+              {tr("Salva tutta la configurazione con un nome, per esempio “Pub piccolo” o “Festival”, e ricaricala quando serve.")}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Chiudi" className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
+          <button type="button" onClick={onClose} aria-label={tr("Chiudi")} className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -114,13 +118,13 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               value={name}
               maxLength={40}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nome del profilo"
-              aria-label="Nome del nuovo profilo"
+              placeholder={tr("Nome del profilo")}
+              aria-label={tr("Nome del nuovo profilo")}
               className="h-11 flex-1 px-3 rounded-xl border border-white/10 text-[15px] outline-none focus:border-white/40"
               style={{ background: T.field, color: T.text }}
             />
             <button type="submit" disabled={busy || !name.trim()} className="h-11 px-4 rounded-xl text-[15px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default" style={{ background: T.text, color: T.panel }}>
-              Salva la configurazione attuale
+              {tr("Salva la configurazione attuale")}
             </button>
           </form>
 
@@ -132,7 +136,7 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 
           {profiles.length === 0 ? (
             <p className="text-[14px]" style={{ color: T.muted }}>
-              Nessun profilo salvato.
+              {tr("Nessun profilo salvato.")}
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -147,7 +151,7 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                           run(async () => {
                             await api(`/api/profiles/${p.id}`, { method: 'PATCH', body: JSON.stringify({ name: renaming.name }) });
                             setRenaming(null);
-                            return 'Nome cambiato.';
+                            return tr('Nome cambiato.');
                           });
                         }}
                       >
@@ -156,22 +160,22 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                           value={renaming.name}
                           maxLength={40}
                           onChange={(e) => setRenaming({ id: p.id, name: e.target.value })}
-                          aria-label="Nuovo nome"
+                          aria-label={tr("Nuovo nome")}
                           className="h-10 flex-1 px-3 rounded-lg border border-white/10 text-[15px] outline-none"
                           style={{ background: T.field, color: T.text }}
                         />
                         <button type="submit" className={pill} style={{ background: T.field }}>
-                          Salva
+                          {tr("Salva")}
                         </button>
                         <button type="button" onClick={() => setRenaming(null)} className={pill} style={{ color: T.sub }}>
-                          Annulla
+                          {tr("Annulla")}
                         </button>
                       </form>
                     ) : (
                       <div className="flex-1 min-w-0">
                         <div className="text-[15px] font-medium truncate">{p.name}</div>
                         <div className="text-[12px]" style={{ color: T.muted }}>
-                          Aggiornato il {when(p.updatedAt)}
+                          {tr("Aggiornato il")} {when(p.updatedAt)}
                         </div>
                       </div>
                     )}
@@ -184,15 +188,15 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                           className={`${pill} flex items-center gap-1.5 font-semibold`}
                           style={{ background: T.field }}
                         >
-                          <Upload className="w-4 h-4" /> Carica
+                          <Upload className="w-4 h-4" /> {tr("Carica")}
                         </button>
-                        <button type="button" title="Aggiorna con la configurazione attuale" aria-label={`Aggiorna ${p.name} con la configurazione attuale`} onClick={() => setConfirm({ id: p.id, action: 'overwrite' })} className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
+                        <button type="button" title={tr("Aggiorna con la configurazione attuale")} aria-label={tr("Aggiorna {name} con la configurazione attuale", { name: p.name })} onClick={() => setConfirm({ id: p.id, action: 'overwrite' })} className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
                           <RefreshCw className="w-4.5 h-4.5" />
                         </button>
-                        <button type="button" title="Rinomina" aria-label={`Rinomina ${p.name}`} onClick={() => setRenaming({ id: p.id, name: p.name })} className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
+                        <button type="button" title={tr("Rinomina")} aria-label={tr("Rinomina {name}", { name: p.name })} onClick={() => setRenaming({ id: p.id, name: p.name })} className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
                           <Pencil className="w-4.5 h-4.5" />
                         </button>
-                        <button type="button" title="Elimina" aria-label={`Elimina ${p.name}`} onClick={() => setConfirm({ id: p.id, action: 'delete' })} className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
+                        <button type="button" title={tr("Elimina")} aria-label={tr("Elimina {name}", { name: p.name })} onClick={() => setConfirm({ id: p.id, action: 'delete' })} className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-white/5 cursor-pointer" style={{ color: T.sub }}>
                           <Trash2 className="w-4.5 h-4.5" />
                         </button>
                       </>
@@ -202,7 +206,7 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                   {confirm?.id === p.id && (
                     <div className="flex flex-wrap items-center gap-2 text-[14px]">
                       <span style={{ color: T.sub }}>
-                        {confirm.action === 'delete' ? 'Eliminare questo profilo?' : 'Sostituire il profilo con la configurazione attuale?'}
+                        {confirm.action === 'delete' ? tr("Eliminare questo profilo?") : tr("Sostituire il profilo con la configurazione attuale?")}
                       </span>
                       <button
                         type="button"
@@ -211,19 +215,19 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                             setConfirm(null);
                             if (confirm.action === 'delete') {
                               await api(`/api/profiles/${p.id}`, { method: 'DELETE' });
-                              return `Profilo “${p.name}” eliminato.`;
+                              return tr("Profilo “{name}” eliminato.", { name: p.name });
                             }
                             await api(`/api/profiles/${p.id}/overwrite`, { method: 'POST', body: '{}' });
-                            return `Profilo “${p.name}” aggiornato.`;
+                            return tr("Profilo “{name}” aggiornato.", { name: p.name });
                           })
                         }
                         className={`${pill} font-semibold`}
                         style={confirm.action === 'delete' ? { background: T.danger, color: '#fff' } : { background: T.text, color: T.panel }}
                       >
-                        {confirm.action === 'delete' ? 'Elimina' : 'Aggiorna'}
+                        {confirm.action === 'delete' ? tr("Elimina") : tr("Aggiorna")}
                       </button>
                       <button type="button" onClick={() => setConfirm(null)} className={pill} style={{ color: T.sub }}>
-                        Annulla
+                        {tr("Annulla")}
                       </button>
                     </div>
                   )}
@@ -231,7 +235,7 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                   {loading?.id === p.id && (
                     <div className="flex flex-col gap-2 pt-1 border-t" style={{ borderColor: T.line }}>
                       <span className="text-[13px] pt-2" style={{ color: T.sub }}>
-                        Cosa vuoi caricare?
+                        {tr("Cosa vuoi caricare?")}
                       </span>
                       {PART_LABELS.map((part) => (
                         <label key={part.key} className={`flex items-start gap-3 ${p.parts[part.key] ? 'cursor-pointer' : 'opacity-40'}`}>
@@ -252,13 +256,12 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                       ))}
                       {loading.parts.mixer && (
                         <p className="text-[13px] leading-snug" style={{ color: T.sub }}>
-                          Il mixer riceve tutti i valori del profilo: abbassa le cuffie e i monitor. Se serve, “Ripristina tutto” nel menu
-                          strumenti lo riporta com’era.
+                          {tr("Il mixer riceve tutti i valori del profilo: abbassa le cuffie e i monitor. Se serve, “Ripristina tutto” nel menu strumenti lo riporta com’era.")}
                         </p>
                       )}
                       <div className="flex gap-2 justify-end">
                         <button type="button" onClick={() => setLoading(null)} className={pill} style={{ color: T.sub }}>
-                          Annulla
+                          {tr("Annulla")}
                         </button>
                         <button
                           type="button"
@@ -267,7 +270,7 @@ export const ProfilesModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                           className={`${pill} font-semibold`}
                           style={{ background: T.text, color: T.panel }}
                         >
-                          Carica il profilo
+                          {tr("Carica il profilo")}
                         </button>
                       </div>
                     </div>

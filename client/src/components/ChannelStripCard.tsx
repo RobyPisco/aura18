@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { type ChannelStripState, XR18_COLORS, dbToFader, formatDb, gainNormToDb } from '@aura18/shared';
+import { type ChannelStripState, XR18_COLORS, dbToFader, formatDb, gainNormToDb, tr } from '@aura18/shared';
 import { Fader } from './Fader';
 import { MiniEqCurve } from './MiniEqCurve';
 import { ChannelIcon } from './ChannelIcon';
@@ -128,7 +128,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
           className={`flex items-center justify-between text-[9px] font-mono-num hover:text-cyan-300 ${
             draggableStrip ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
           }`}
-          title={draggableStrip ? 'Clicca per Preamp · Trascina per spostare il canale' : 'Apri Preamp & Generico'}
+          title={draggableStrip ? tr("Clicca per Preamp · Trascina per spostare il canale") : tr("Apri Preamp & Generico")}
         >
           <span className="text-slate-400 font-semibold tracking-tight">{badgeLabel}</span>
           {strip.preamp && (
@@ -166,7 +166,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
               className={`px-1 rounded text-[7px] font-bold cursor-pointer ${
                 strip.eq.on ? 'bg-cyan-500/25 text-cyan-300' : 'bg-white/5 text-slate-600'
               }`}
-              title="Vai a EQ + RTA"
+              title={tr("Vai a EQ + RTA")}
             >
               EQ
             </button>
@@ -178,7 +178,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
               className={`px-1 rounded text-[7px] font-bold cursor-pointer ${
                 strip.dyn.on ? 'bg-amber-500/25 text-amber-300' : 'bg-white/5 text-slate-600'
               }`}
-              title="Vai a Compressore & Gate"
+              title={tr("Vai a Compressore & Gate")}
             >
               DYN
             </button>
@@ -188,7 +188,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
               type="button"
               onClick={() => onSelect('dyn')}
               className="px-1 rounded text-[7px] font-bold bg-emerald-500/25 text-emerald-300 cursor-pointer"
-              title="Vai a Gate"
+              title={tr("Vai a Gate")}
             >
               G
             </button>
@@ -205,12 +205,12 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
                 ? 'bg-cyan-500 text-slate-950 border-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.6)]'
                 : 'bg-[#090e18] hover:bg-cyan-500/20 text-cyan-300 border-cyan-400/35'
             }`}
-            title="DCA Spill: espandi solo i canali appartenenti a questo gruppo DCA"
+            title={tr("DCA Spill: espandi solo i canali appartenenti a questo gruppo DCA")}
           >
-            {spillActive ? '◀ CHIUDI SPILL' : 'SPILL CANALI ▸'}
+            {spillActive ? tr("◀ CHIUDI SPILL") : tr("SPILL CANALI ▸")}
           </button>
         ) : (
-          <button type="button" onClick={() => onSelect('eq')} className="w-full cursor-pointer hidden sm:block hide-short-screen" title="Apri EQ + RTA">
+          <button type="button" onClick={() => onSelect('eq')} className="w-full cursor-pointer hidden sm:block hide-short-screen" title={tr("Apri EQ + RTA")}>
             {strip.eq ? (
               <MiniEqCurve
                 bands={strip.eq.bands}
@@ -245,9 +245,9 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
             step={0.01}
             value={strip.pan}
             onChange={(e) => onChange('pan', parseFloat(e.target.value), `${strip.name} Pan`)}
-            onDoubleClick={() => onChange('pan', 0.5, `${strip.name} Pan Center`)}
+            onDoubleClick={() => onChange('pan', 0.5, tr("{name} Pan Center", { name: strip.name }))}
             className="w-full h-1.5 accent-cyan-400 bg-slate-800 rounded-lg cursor-ew-resize"
-            title="Pan · Doppio clic per Centro"
+            title={tr("Pan · Doppio clic per Centro")}
           />
         </div>
       )}
@@ -266,7 +266,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
               ? 'bg-red-600 text-white border-red-400 shadow-[0_0_12px_rgba(239,68,68,0.55)]'
               : 'bg-[#171d2b] text-slate-400 border-white/10 hover:text-white hover:bg-[#1f2738]'
           }`}
-          title={sofOverride ? 'Mute Mandata Bus/FX' : mutedByGroup ? 'Mutato da Mute Group' : 'Mute / On'}
+          title={sofOverride ? tr("Mute Mandata Bus/FX") : mutedByGroup ? tr("Mutato da Mute Group") : tr("Mute / On")}
         >
           <span className="sm:hidden">{!sofOverride && mutedByGroup && strip.on ? 'MG' : 'M'}</span>
           <span className="hidden sm:inline">{!sofOverride && mutedByGroup && strip.on ? 'MG' : 'MUTE'}</span>
@@ -290,7 +290,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
         <Fader
           value={effectiveFader}
           onChange={(v) =>
-            sofOverride ? sofOverride.onChangeLevel(v) : onChange('fader', v, `${strip.name} Fader`)
+            sofOverride ? sofOverride.onChangeLevel(v) : onChange('fader', v, tr("{name} Fader", { name: strip.name }))
           }
           meter={meter}
           meterRight={meterRight}
@@ -316,7 +316,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
               const nextFader = raw === '-inf' || raw === 'inf' ? 0 : dbToFader(parseFloat(raw));
               if (!Number.isNaN(nextFader)) {
                 if (sofOverride) sofOverride.onChangeLevel(nextFader);
-                else onChange('fader', nextFader, `${strip.name} Fader`);
+                else onChange('fader', nextFader, tr("{name} Fader", { name: strip.name }));
               }
               setEditingDb(null);
             }
@@ -335,7 +335,7 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
               ? 'bg-emerald-950/40 text-emerald-200 border-emerald-500/30 hover:text-white'
               : 'bg-[#070a10] text-slate-300 hover:text-cyan-300 border-white/[0.06]'
           }`}
-          title="Clicca per digitare il valore esatto in dB (es. -3.5, 0, -inf)"
+          title={tr("Clicca per digitare il valore esatto in dB (es. -3.5, 0, -inf)")}
         >
           {formatDb(effectiveFader)} <span className="text-[8px] text-slate-500">dB</span>
         </button>
@@ -364,8 +364,8 @@ export const ChannelStripCard: React.FC<ChannelStripCardProps> = ({
         }}
         title={
           draggableStrip
-            ? 'Clicca per aprire EQ/Dinamica/Icona · Trascina per spostare il canale nel Mixer'
-            : 'Clicca per aprire EQ, Dinamica, Icona e Colore'
+            ? tr("Clicca per aprire EQ/Dinamica/Icona · Trascina per spostare il canale nel Mixer")
+            : tr("Clicca per aprire EQ, Dinamica, Icona e Colore")
         }
       >
         {strip.icon && strip.icon !== 'none' && (

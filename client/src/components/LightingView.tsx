@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { DmxFixture, LightEnergy, LightingState, MeterFrame } from '@aura18/shared';
 import { Sun, Zap, CloudFog, Power, Plus, Sparkles, Eye, Trash2 } from 'lucide-react';
 
+import { tr } from '@aura18/shared';
 const PALETTES = [
-  { name: 'Cyber Cyan / Magenta', primary: '#06b6d4', secondary: '#d946ef' },
-  { name: 'Sunset Amber / Red', primary: '#f59e0b', secondary: '#ef4444' },
-  { name: 'Ocean Blue / Emerald', primary: '#3b82f6', secondary: '#10b981' },
-  { name: 'Arena White / Crimson', primary: '#f8fafc', secondary: '#dc2626' },
+  { name: tr("Cyber Cyan / Magenta"), primary: '#06b6d4', secondary: '#d946ef' },
+  { name: tr("Sunset Amber / Red"), primary: '#f59e0b', secondary: '#ef4444' },
+  { name: tr("Ocean Blue / Emerald"), primary: '#3b82f6', secondary: '#10b981' },
+  { name: tr("Arena White / Crimson"), primary: '#f8fafc', secondary: '#dc2626' },
 ];
 
 interface LightingViewProps {
@@ -229,7 +230,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
       lighting.fixtures.reduce((m, f) => Math.max(m, f.dmxAddress), 0) + 16;
     const fx: DmxFixture = {
       id: `fx-${Date.now()}`,
-      name: `Proiettore ${lighting.fixtures.length + 1}`,
+      name: tr("Proiettore {v0}", { v0: lighting.fixtures.length + 1 }),
       kind: 'par',
       role: 'wash',
       dmxAddress: Math.min(500, nextAddr),
@@ -256,15 +257,15 @@ export const LightingView: React.FC<LightingViewProps> = ({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Auto-Show Musicale {lighting.autoMusic ? 'ON' : 'OFF'}
+            {tr("Auto-Show Musicale")} {lighting.autoMusic ? 'ON' : 'OFF'}
           </button>
 
           {/* Energy buttons */}
           {(
             [
-              ['calm', 'Calma'],
-              ['lively', 'Vivace'],
-              ['intense', 'Incalzante'],
+              ['calm', tr("Calma")],
+              ['lively', tr("Vivace")],
+              ['intense', tr("Incalzante")],
             ] as Array<[LightEnergy, string]>
           ).map(([id, lbl]) => (
             <button
@@ -346,14 +347,14 @@ export const LightingView: React.FC<LightingViewProps> = ({
               onClick={() => setStageMode(stageMode === '3d' ? '2d' : '3d')}
               className="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur border border-white/15 text-xs font-bold text-cyan-300 flex items-center gap-1 cursor-pointer"
             >
-              <Eye className="w-3.5 h-3.5" /> Vista {stageMode === '3d' ? 'Palco 3D' : 'Pianta 2D'}
+              <Eye className="w-3.5 h-3.5" /> {tr("Vista")} {stageMode === '3d' ? tr("Palco 3D") : tr("Pianta 2D")}
             </button>
             <button
               type="button"
               onClick={() => setShowPatch((v) => !v)}
               className="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur border border-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
             >
-              Patch DMX &amp; Art-Net ({lighting.fixtures.length} fari)
+              {tr("Patch DMX & Art-Net (")}{lighting.fixtures.length} {tr("fari)")}
             </button>
           </div>
         </div>
@@ -361,10 +362,10 @@ export const LightingView: React.FC<LightingViewProps> = ({
         {/* Right Deck: Dimmers, Palettes & Fixed Scenes */}
         <div className="lg:col-span-4 console-panel rounded-2xl p-4 flex flex-col gap-4">
           <div>
-            <div className="text-xs font-bold text-slate-300 mb-2">Dimmer Generale &amp; Luce Frontale</div>
+            <div className="text-xs font-bold text-slate-300 mb-2">{tr("Dimmer Generale & Luce Frontale")}</div>
             <div className="flex flex-col gap-2 text-xs">
               <div className="flex items-center gap-2">
-                <span className="w-16 text-slate-400">Master</span>
+                <span className="w-16 text-slate-400">{tr("Master")}</span>
                 <input
                   type="range"
                   min={0}
@@ -377,7 +378,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
                 <span className="w-9 text-right font-mono-num">{Math.round(lighting.masterDimmer * 100)}%</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-16 text-slate-400">Frontale</span>
+                <span className="w-16 text-slate-400">{tr("Frontale")}</span>
                 <input
                   type="range"
                   min={0}
@@ -393,7 +394,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
           </div>
 
           <div>
-            <div className="text-xs font-bold text-slate-300 mb-2">Tavolozze Armoniche (Auto-Show)</div>
+            <div className="text-xs font-bold text-slate-300 mb-2">{tr("Tavolozze Armoniche (Auto-Show)")}</div>
             <div className="grid grid-cols-2 gap-2">
               {PALETTES.map((p, idx) => (
                 <button
@@ -417,7 +418,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
           </div>
 
           <div>
-            <div className="text-xs font-bold text-slate-300 mb-2">Scene Fisse</div>
+            <div className="text-xs font-bold text-slate-300 mb-2">{tr("Scene Fisse")}</div>
             <div className="grid grid-cols-2 gap-2">
               {lighting.scenes.map((sc) => {
                 const active = lighting.activeSceneId === sc.id;
@@ -458,15 +459,15 @@ export const LightingView: React.FC<LightingViewProps> = ({
                     : 'bg-[#121724] text-slate-400 border-white/10'
                 }`}
               >
-                Art-Net UDP 6454: {lighting.artNetEnabled ? 'IN TRASMISSIONE' : 'OFF'}
+                {tr("Art-Net UDP 6454:")} {lighting.artNetEnabled ? 'IN TRASMISSIONE' : 'OFF'}
               </button>
               <input
                 value={lighting.artNetIp}
                 onChange={(e) => onPatchLighting({ artNetIp: e.target.value })}
-                placeholder="IP Nodo Art-Net o 255.255.255.255"
+                placeholder={tr("IP Nodo Art-Net o 255.255.255.255")}
                 className="h-8 px-2.5 rounded-lg bg-[#070a10] border border-white/15 font-mono-num text-white"
               />
-              <span className="text-slate-400">Universe:</span>
+              <span className="text-slate-400">{tr("Universe:")}</span>
               <input
                 type="number"
                 min={0}
@@ -482,7 +483,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
               onClick={addFixture}
               className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Aggiungi Faro DMX
+              <Plus className="w-3.5 h-3.5" /> {tr("Aggiungi Faro DMX")}
             </button>
           </div>
 

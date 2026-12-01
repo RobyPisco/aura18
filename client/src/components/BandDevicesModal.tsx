@@ -3,6 +3,7 @@ import { X, Users, Check, Ban, Trash2, QrCode, Lock, Smartphone } from 'lucide-r
 import type { AuthConfig, BandDevice, DeviceRole, MixerState } from '@aura18/shared';
 import { deviceBuses } from '@aura18/shared';
 
+import { tr } from '@aura18/shared';
 interface BandDevicesModalProps {
   open: boolean;
   onClose: () => void;
@@ -79,7 +80,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Users className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-base font-bold text-white">Band, QR Code &amp; Permessi Dispositivi</h2>
+            <h2 className="text-base font-bold text-white">{tr("Band, QR Code & Permessi Dispositivi")}</h2>
           </div>
           <button
             type="button"
@@ -95,17 +96,17 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
           <div className="md:col-span-2 flex flex-col items-center gap-3 bg-[#090d16] p-4 rounded-2xl border border-white/10">
             <div className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
               <QrCode className="w-4 h-4" />
-              Scansiona con lo Smartphone
+              {tr("Scansiona con lo Smartphone")}
             </div>
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
-                alt="QR Code AURA 18"
+                alt={tr("QR Code AURA 18")}
                 className="w-44 h-44 rounded-xl border border-cyan-400/30"
               />
             ) : (
               <div className="w-44 h-44 rounded-xl bg-[#070a10] flex items-center justify-center text-xs text-slate-500">
-                QR non disponibile
+                {tr("QR non disponibile")}
               </div>
             )}
             <code className="text-[11px] font-mono-num text-cyan-300 bg-cyan-950/50 px-2.5 py-1 rounded border border-cyan-500/30 break-all text-center">
@@ -117,7 +118,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-300 font-semibold flex items-center gap-1">
                   <Lock className="w-3.5 h-3.5 text-cyan-400" />
-                  Richiedi PIN
+                  {tr("Richiedi PIN")}
                 </span>
                 <button
                   type="button"
@@ -141,7 +142,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                   onClick={() => saveAuth({ pin: pinDraft })}
                   className="px-3 h-8 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer"
                 >
-                  Salva PIN
+                  {tr("Salva PIN")}
                 </button>
               </div>
             </div>
@@ -150,17 +151,17 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
           {/* Right: Connected & Pending Devices */}
           <div className="md:col-span-3 flex flex-col gap-3">
             <div className="text-xs font-bold text-slate-300 flex items-center justify-between">
-              <span>Dispositivi della Band ({devices.length})</span>
-              <span className="text-[10px] text-slate-500">I diritti valgono in tempo reale</span>
+              <span>{tr("Dispositivi della Band (")}{devices.length})</span>
+              <span className="text-[10px] text-slate-500">{tr("I diritti valgono in tempo reale")}</span>
             </div>
 
             {devices.length === 0 ? (
               <div className="flex-1 min-h-[200px] rounded-2xl bg-[#080b12] border border-white/[0.06] flex flex-col items-center justify-center text-center p-6 gap-2 text-slate-500">
                 <Smartphone className="w-7 h-7 opacity-40" />
                 <div className="text-xs">
-                  Nessuno smartphone o iPad collegato ancora.
+                  {tr("Nessuno smartphone o iPad collegato ancora.")}
                   <br />
-                  Fai scansionare il QR Code qui a sinistra a un musicista!
+                  {tr("Fai scansionare il QR Code qui a sinistra a un musicista!")}
                 </div>
               </div>
             ) : (
@@ -190,10 +191,10 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                             }`}
                           >
                             {dev.status === 'pending'
-                              ? 'In Attesa'
+                              ? tr("In Attesa")
                               : dev.status === 'approved'
-                                ? 'Autorizzato'
-                                : 'Rifiutato'}
+                                ? tr("Autorizzato")
+                                : tr("Rifiutato")}
                           </span>
                         </div>
                         <div className="text-[10px] font-mono-num text-slate-500 mt-0.5">
@@ -209,7 +210,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                             className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            Autorizza
+                            {tr("Autorizza")}
                           </button>
                         )}
                         {dev.status === 'pending' && (
@@ -225,7 +226,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                           type="button"
                           onClick={() => removeDevice(dev.id)}
                           className="p-1.5 rounded-lg bg-[#141a27] text-slate-400 hover:text-red-400 border border-white/10 cursor-pointer"
-                          title="Rimuovi dispositivo"
+                          title={tr("Rimuovi dispositivo")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -241,14 +242,14 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                         }
                         className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-slate-200"
                       >
-                        <option value="monitor_bus">Musicista: mix scelti</option>
-                        <option value="monitor_all">Musicista: tutti i mix</option>
-                        <option value="engineer">Fonico (Tutto il Mixer)</option>
-                        <option value="admin">Admin (Mixer + Dispositivi)</option>
+                        <option value="monitor_bus">{tr("Musicista: mix scelti")}</option>
+                        <option value="monitor_all">{tr("Musicista: tutti i mix")}</option>
+                        <option value="engineer">{tr("Fonico (Tutto il Mixer)")}</option>
+                        <option value="admin">{tr("Admin (Mixer + Dispositivi)")}</option>
                       </select>
 
                       {dev.role === 'monitor_bus' && (
-                        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={`Mix di ${dev.name}`}>
+                        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={tr("Mix di {name}", { name: dev.name })}>
                           {state.buses.map((b, idx) => {
                             const mine = deviceBuses(dev) ?? [];
                             const on = mine.includes(idx);
@@ -257,7 +258,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                                 key={b.id}
                                 type="button"
                                 aria-pressed={on}
-                                title={on && mine.length === 1 ? 'Almeno un mix deve restare assegnato' : undefined}
+                                title={on && mine.length === 1 ? tr("Almeno un mix deve restare assegnato") : undefined}
                                 onClick={() => {
                                   const next = on ? mine.filter((x) => x !== idx) : [...mine, idx];
                                   if (next.length) updateDevice(dev.id, { assignedBuses: next });
@@ -268,7 +269,7 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                                     : 'bg-[#070a10] border-white/10 text-slate-400 hover:text-slate-200'
                                 }`}
                               >
-                                {b.name?.trim() || `Bus ${idx + 1}`}
+                                {b.name?.trim() || tr("Bus {v0}", { v0: idx + 1 })}
                               </button>
                             );
                           })}
@@ -276,14 +277,14 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                       )}
 
                       {(dev.role === 'monitor_bus' || dev.role === 'monitor_all') && (
-                        <label className="h-8 px-2.5 rounded-lg bg-[#141b2a] border border-white/10 text-[11px] font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer" title="Per esempio il telefono del cantante">
+                        <label className="h-8 px-2.5 rounded-lg bg-[#141b2a] border border-white/10 text-[11px] font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer" title={tr("Per esempio il telefono del cantante")}>
                           <input
                             type="checkbox"
                             checked={dev.canControlBacking === true}
                             onChange={(e) => updateDevice(dev.id, { canControlBacking: e.target.checked })}
                             className="w-4 h-4 accent-emerald-400"
                           />
-                          Può avviare le basi
+                          {tr("Può avviare le basi")}
                         </label>
                       )}
                       {(dev.role === 'monitor_bus' || dev.role === 'monitor_all') && (
@@ -294,10 +295,10 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                           }
                           className="h-8 px-2.5 rounded-lg bg-[#141b2a] hover:bg-[#1e283e] border border-white/10 text-[11px] font-semibold text-cyan-300 cursor-pointer"
                         >
-                          Canali:{' '}
+                          {tr("Canali:")}{' '}
                           {dev.allowedChannels?.length
                             ? `${dev.allowedChannels.length} scelti`
-                            : 'Tutti'}
+                            : tr("Tutti")}
                         </button>
                       )}
                     </div>
@@ -307,13 +308,13 @@ export const BandDevicesModal: React.FC<BandDevicesModalProps> = ({ open, onClos
                       (dev.role === 'monitor_bus' || dev.role === 'monitor_all') && (
                         <div className="pt-2 border-t border-white/[0.06] flex flex-col gap-2">
                           <div className="flex items-center justify-between text-[10px] text-slate-400">
-                            <span>Scegli quali canali vede questo musicista sul telefono:</span>
+                            <span>{tr("Scegli quali canali vede questo musicista sul telefono:")}</span>
                             <button
                               type="button"
                               onClick={() => updateDevice(dev.id, { allowedChannels: [] })}
                               className="text-cyan-400 hover:underline cursor-pointer"
                             >
-                              Mostra tutti
+                              {tr("Mostra tutti")}
                             </button>
                           </div>
                           <div className="flex flex-wrap gap-1">

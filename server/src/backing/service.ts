@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
-import { nextSongText, type BackingState, type ShowState, type Song } from '@aura18/shared';
+import { nextSongText, tk, tx, type BackingState, type ShowState, type Song, type Txt } from '@aura18/shared';
 
 export { nextSongText, spokenKey } from '@aura18/shared';
 import { BackingPlayer, type AudioSink } from './player.js';
@@ -43,7 +43,7 @@ export interface BackingDeps {
 export class BackingService extends EventEmitter {
   private player: BackingPlayer | null = null;
   private scan: BackingScan = { bySong: new Map(), unmatched: [] };
-  private warnings: string[] = [];
+  private warnings: Txt[] = [];
   private ticker: NodeJS.Timeout | null = null;
   private watcher: fs.FSWatcher | null = null;
   private rescanTimer: NodeJS.Timeout | null = null;
@@ -132,7 +132,7 @@ export class BackingService extends EventEmitter {
       durationSec: p?.durationSec ?? 0,
       positionSec: p?.positionSec ?? 0,
       measuredAt: Date.now(),
-      message: p?.message ?? (this.player ? null : 'Il lettore delle basi non è disponibile su questo computer.'),
+      message: p?.message ?? (this.player ? null : tk('Il lettore delle basi non è disponibile su questo computer.')),
       warnings: this.warnings,
       library,
       unmatched: this.scan.unmatched,
@@ -157,25 +157,25 @@ export class BackingService extends EventEmitter {
   }
 
   /** Safety checks before Play: `blocking` stops the start unless the user forces it */
-  public async check(): Promise<{ blocking: string[]; info: string[] }> {
-    const blocking: string[] = [];
-    const info: string[] = [];
-    if (!this.player) blocking.push('Il lettore delle basi non è disponibile su questo computer.');
+  public async check(): Promise<{ blocking: Txt[]; info: Txt[] }> {
+    const blocking: Txt[] = [];
+    const info: Txt[] = [];
+    if (!this.player) blocking.push(tk('Il lettore delle basi non è disponibile su questo computer.'));
     else if (!this.player.isOutputAvailable())
-      blocking.push('La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.');
+      blocking.push(tk('La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.'));
     if (!this.deps.mixer.isLive()) {
-      info.push('AURA non è collegata al mixer: non posso controllare i canali 5 e 6.');
+      info.push(tk('AURA non è collegata al mixer: non posso controllare i canali 5 e 6.'));
       return { blocking, info };
     }
     for (const [ch, what] of [
-      [CLICK_CHANNEL, 'click e cue'],
-      [BASE_CHANNEL, 'base'],
+      [CLICK_CHANNEL, tk('click e cue')],
+      [BASE_CHANNEL, tk('base')],
     ] as const) {
       if (this.deps.mixer.usbReturn(ch) === false)
-        blocking.push(`Il canale ${ch} (${what}) non prende il segnale da USB: le basi non si sentirebbero.`);
+        blocking.push(tx('Il canale {ch} ({what}) non prende il segnale da USB: le basi non si sentirebbero.', { ch, what: tx(what) }));
     }
     if ((await this.deps.mixer.mainLr(CLICK_CHANNEL)) === 1)
-      blocking.push(`Il canale ${CLICK_CHANNEL} (click e cue) va anche all'impianto: il pubblico sentirebbe il click.`);
+      blocking.push(tx("Il canale {ch} (click e cue) va anche all'impianto: il pubblico sentirebbe il click.", { ch: CLICK_CHANNEL }));
     return { blocking, info };
   }
 
@@ -193,7 +193,7 @@ export class BackingService extends EventEmitter {
       const audio = await this.deps.speech.render(t);
       return this.player.say(audio);
     } catch (e) {
-      this.warnings = [`Annuncio non riuscito: ${(e as Error).message}.`];
+      this.warnings = [tx('Annuncio non riuscito: {err}.', { err: tx((e as Error).message) })];
       this.emitState();
       return false;
     }
@@ -234,21 +234,21 @@ export class BackingService extends EventEmitter {
 
   public async play(songId?: string, force = false): Promise<void> {
     if (!this.player) {
-      this.warnings = ['Il lettore delle basi non è disponibile su questo computer.'];
+      this.warnings = [tk('Il lettore delle basi non è disponibile su questo computer.')];
       this.emitState();
       return;
     }
     const show = this.deps.getShow();
     const id = songId ?? show.activeSongId;
     if (!id) {
-      this.warnings = ['Nessun brano attivo: scegline uno dalla scaletta.'];
+      this.warnings = [tk('Nessun brano attivo: scegline uno dalla scaletta.')];
       this.emitState();
       return;
     }
     const stems = this.stemsFor(id);
     if (!stems.base && !stems.click && !stems.cue) {
       const title = show.songs.find((s) => s.id === id)?.title ?? id;
-      this.warnings = [`Per “${title}” non ci sono basi nella cartella.`];
+      this.warnings = [tx('Per “{title}” non ci sono basi nella cartella.', { title })];
       this.emitState();
       return;
     }

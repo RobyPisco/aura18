@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { tr } from '@aura18/shared';
 import { decodeWav, resample } from './backing/wav.js';
 import { normalizeTitle, parseStemFile, scanBackingDir } from './backing/library.js';
 
@@ -165,7 +166,7 @@ test('Player: Stop is immediate; no sound card = clear error, nothing plays', as
   sink.available = false;
   assert.equal(await p.play('s', { base: f }), false);
   assert.equal(p.getState().status, 'error');
-  assert.match(p.getState().message ?? '', /USB/);
+  assert.match(tr(p.getState().message), /USB/);
   assert.equal(await p.play('x', {}), false, 'no stems');
 });
 
@@ -221,7 +222,7 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
   mixer.lr = 1;
   await svc.play();
   assert.notEqual(svc.getState().status, 'playing');
-  assert.match(svc.getState().warnings.join(' '), /impianto/);
+  assert.match(svc.getState().warnings.map((w) => tr(w)).join(' '), /impianto/);
   // "Suona comunque"
   await svc.play(undefined, true);
   assert.equal(svc.getState().status, 'playing');
@@ -231,7 +232,7 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
   mixer.lr = 0;
   mixer.usb = false;
   await svc.play();
-  assert.match(svc.getState().warnings.join(' '), /USB/);
+  assert.match(svc.getState().warnings.map((w) => tr(w)).join(' '), /USB/);
   mixer.usb = true;
 
   // Medley: "Uno" continues into "Due" by itself

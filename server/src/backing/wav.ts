@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 /**
  * Minimal WAV reader for backing tracks: PCM 16/24/32-bit integer or 32-bit float, any
  * channel count (mixed down to mono), any sample rate (converted to the output rate).
@@ -11,7 +12,7 @@ export class WavError extends Error {}
 
 export function decodeWav(buf: Buffer): MonoAudio {
   if (buf.length < 44 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
-    throw new WavError('Non è un file WAV');
+    throw new WavError(tk('Non è un file WAV'));
   }
   let fmt: { format: number; channels: number; rate: number; bits: number } | null = null;
   let data: Buffer | null = null;
@@ -29,12 +30,12 @@ export function decodeWav(buf: Buffer): MonoAudio {
     }
     off = body + size + (size % 2);
   }
-  if (!fmt || !data) throw new WavError('WAV incompleto (mancano formato o dati)');
+  if (!fmt || !data) throw new WavError(tk('WAV incompleto (mancano formato o dati)'));
   const { format, channels, rate, bits } = fmt;
   const isFloat = format === 3;
-  if (!(format === 1 || isFloat) || channels < 1) throw new WavError('Formato WAV non supportato (usa PCM o float)');
+  if (!(format === 1 || isFloat) || channels < 1) throw new WavError(tk('Formato WAV non supportato (usa PCM o float)'));
   const bytes = bits / 8;
-  if (![2, 3, 4].includes(bytes) || (isFloat && bytes !== 4)) throw new WavError(`Profondità ${bits} bit non supportata`);
+  if (![2, 3, 4].includes(bytes) || (isFloat && bytes !== 4)) throw new WavError(tk('Profondità non supportata: usa file a 16, 24 o 32 bit'));
   const frames = Math.floor(data.length / (bytes * channels));
   const out = new Float32Array(frames);
   const read = (p: number): number => {

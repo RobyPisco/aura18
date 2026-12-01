@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import { Worker } from 'node:worker_threads';
 import type { Mixdown } from './mixdown.js';
 import type { SongStems } from './library.js';
@@ -27,11 +28,11 @@ export function createWorkerMixer(): (stems: SongStems) => Promise<Mixdown> {
       if (!p) return;
       pending.delete(msg.id);
       if (msg.ok && msg.result) p.resolve(msg.result);
-      else p.reject(new Error(msg.error ?? 'Lettura delle basi non riuscita'));
+      else p.reject(new Error(msg.error ?? tk('Lettura delle basi non riuscita')));
     });
     w.on('error', (e) => failAll(e instanceof Error ? e : new Error(String(e))));
     w.on('exit', (code) => {
-      if (worker === w) failAll(new Error(`Lettura delle basi interrotta (${code})`));
+      if (worker === w) failAll(new Error(tk('Lettura delle basi interrotta')));
     });
     w.unref(); // never keeps AURA alive on its own
     worker = w;

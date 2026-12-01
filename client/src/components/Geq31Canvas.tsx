@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GEQ_BANDS_31, eqGainNormToDb, type MixerState } from '@aura18/shared';
+import { GEQ_BANDS_31, eqGainNormToDb, type MixerState, tr } from '@aura18/shared';
 import { RotateCcw, Settings, X, Activity } from 'lucide-react';
 
 type RtaAveraging = 'none' | 'fast' | 'medium' | 'slow' | 'peak';
@@ -124,10 +124,10 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
                   : 'bg-[#121724] text-slate-400 border-white/10'
               }`}
-              title="RTA Follow: segue automaticamente il canale/bus selezionato"
+              title={tr("RTA Follow: segue automaticamente il canale/bus selezionato")}
             >
               <Activity className="w-3.5 h-3.5" />
-              Follow: {rtaFollow ? 'ON' : 'OFF'}
+              {tr("Follow:")} {rtaFollow ? 'ON' : 'OFF'}
             </button>
           )}
 
@@ -139,10 +139,10 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
                 ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60'
                 : 'bg-[#141b29] hover:bg-[#1c263b] text-slate-200 border-white/10'
             }`}
-            title="Impostazioni RTA: Sorgente, Pre/Post, Offset dB, Media/Peak Hold e Stile"
+            title={tr("Impostazioni RTA: Sorgente, Pre/Post, Offset dB, Media/Peak Hold e Stile")}
           >
             <Settings className="w-3.5 h-3.5 text-cyan-400" />
-            Impostazioni RTA
+            {tr("Impostazioni RTA")}
           </button>
         </div>
 
@@ -152,7 +152,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
           className="px-3 py-1 rounded-lg bg-[#141b29] hover:bg-[#1c263b] border border-white/10 text-xs font-semibold text-slate-300 flex items-center gap-1.5 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5 text-cyan-400" />
-          Appiattisci (0 dB)
+          {tr("Appiattisci (0 dB)")}
         </button>
       </div>
 
@@ -161,7 +161,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
         <div className="p-3.5 rounded-xl bg-[#0b101b] border border-cyan-400/40 shadow-2xl flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider">
-              Impostazioni RTA Live (Sorgente, Pre/Post, Offset, Media &amp; Stile)
+              {tr("Impostazioni RTA Live (Sorgente, Pre/Post, Offset, Media & Stile)")}
             </span>
             <button
               type="button"
@@ -176,7 +176,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
             {/* 1. Source */}
             {state && onSetRtaSource && (
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase">Sorgente RTA</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">{tr("Sorgente RTA")}</label>
                 <select
                   value={state.rtaSource}
                   onChange={(e) => onSetRtaSource(e.target.value)}
@@ -185,10 +185,10 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
                   <option value="lr">MAIN LR</option>
                   {state.buses.map((b) => (
                     <option key={b.id} value={b.id}>
-                      Bus {b.index} · {b.name}
+                      {tr("Bus")} {b.index} · {b.name}
                     </option>
                   ))}
-                  <option value="aux">Aux · {state.aux.name}</option>
+                  <option value="aux">{tr("Aux ·")} {state.aux.name}</option>
                   {state.channels.map((c) => (
                     <option key={c.id} value={c.id}>
                       CH {String(c.index).padStart(2, '0')} · {c.name || `CH ${c.index}`}
@@ -201,7 +201,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
             {/* 2. Follow */}
             {onToggleRtaFollow && (
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase">Follow</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">{tr("Follow")}</label>
                 <button
                   type="button"
                   onClick={onToggleRtaFollow}
@@ -219,7 +219,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
             {/* 3. Pre / Post EQ hardware tap */}
             {onSetRtaPos && (
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase">Pre / Post EQ</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">{tr("Pre / Post EQ")}</label>
                 <button
                   type="button"
                   onClick={() => onSetRtaPos((state?.rtaPos ?? 'pre') === 'pre' ? 'post' : 'pre')}
@@ -237,7 +237,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
             {/* 4. RTA Offset dB */}
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase">
-                <span>RTA Offset</span>
+                <span>{tr("RTA Offset")}</span>
                 <span className="font-mono-num text-cyan-300">
                   {rtaOffsetDb >= 0 ? `+${rtaOffsetDb}` : rtaOffsetDb} dB
                 </span>
@@ -256,31 +256,31 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
 
             {/* 5. Averaging */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase">Media (Averaging)</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase">{tr("Media (Averaging)")}</label>
               <select
                 value={averaging}
                 onChange={(e) => setAveraging(e.target.value as RtaAveraging)}
                 className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
               >
-                <option value="none">Nessuna (Istantaneo)</option>
-                <option value="fast">Veloce (Fast)</option>
-                <option value="medium">Media (Medium)</option>
-                <option value="slow">Lenta (Slow)</option>
-                <option value="peak">Peak Hold</option>
+                <option value="none">{tr("Nessuna (Istantaneo)")}</option>
+                <option value="fast">{tr("Veloce (Fast)")}</option>
+                <option value="medium">{tr("Media (Medium)")}</option>
+                <option value="slow">{tr("Lenta (Slow)")}</option>
+                <option value="peak">{tr("Peak Hold")}</option>
               </select>
             </div>
 
             {/* 6. Style */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase">Stile Grafico</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase">{tr("Stile Grafico")}</label>
               <select
                 value={rtaStyle}
                 onChange={(e) => setRtaStyle(e.target.value as RtaStyle)}
                 className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
               >
-                <option value="bars">Barre 1/3 Ottava</option>
-                <option value="area">Area (Filled)</option>
-                <option value="line">Linea Continua</option>
+                <option value="bars">{tr("Barre 1/3 Ottava")}</option>
+                <option value="area">{tr("Area (Filled)")}</option>
+                <option value="line">{tr("Linea Continua")}</option>
               </select>
             </div>
           </div>
@@ -338,7 +338,7 @@ export const Geq31Canvas: React.FC<Geq31CanvasProps> = ({
           {[
             { label: '+15', frac: 0 },
             { label: '+6', frac: 0.3 },
-            { label: '0 dB', frac: 0.5, zero: true },
+            { label: tr("0 dB"), frac: 0.5, zero: true },
             { label: '-6', frac: 0.7 },
             { label: '-15', frac: 1 },
           ].map((line) => (

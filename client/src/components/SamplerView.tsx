@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { PadSynthPreset, SamplerBank, SamplerPad, SamplerState } from '@aura18/shared';
 import { Grid, Plus, Square, Settings2, Upload, Trash2, X, Volume2 } from 'lucide-react';
 
+import { tr } from '@aura18/shared';
 interface ActiveVoice {
   padId: string;
   chokeGroup: number;
@@ -346,7 +347,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
   };
 
   const addBank = () => {
-    const name = window.prompt('Nome nuovo banco campionatore:');
+    const name = window.prompt(tr("Nome nuovo banco campionatore:"));
     if (!name?.trim()) return;
     const newBank: SamplerBank = {
       id: `bank-${Date.now()}`,
@@ -355,7 +356,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
       rows: 2,
       pads: Array.from({ length: 8 }, (_, i) => ({
         id: `pad-${Date.now()}-${i}`,
-        label: `Pad ${i + 1}`,
+        label: tr("Pad {v0}", { v0: i + 1 }),
         color: '#06b6d4',
         keyShortcut: String(i + 1),
         mode: 'oneshot',
@@ -383,7 +384,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
       const idx = nextPads.length + 1;
       nextPads.push({
         id: `pad-${Date.now()}-${idx}`,
-        label: `Pad ${idx}`,
+        label: tr("Pad {idx}", { idx }),
         color: '#38bdf8',
         mode: 'oneshot',
         retrigger: 'restart',
@@ -428,7 +429,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
             onClick={addBank}
             className="px-2.5 py-1.5 rounded-lg bg-[#151c2c] hover:bg-[#1e2940] border border-white/10 text-xs font-semibold text-cyan-300 flex items-center gap-1 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Banco
+            <Plus className="w-3.5 h-3.5" /> {tr("Banco")}
           </button>
         </div>
 
@@ -450,7 +451,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
 
           {editMode && (
             <div className="flex items-center gap-1.5 text-xs bg-[#070a10] px-2.5 py-1 rounded-xl border border-white/10">
-              <span className="text-slate-400">Griglia:</span>
+              <span className="text-slate-400">{tr("Griglia:")}</span>
               <select
                 value={`${activeBank.cols}x${activeBank.rows}`}
                 onChange={(e) => {
@@ -459,11 +460,11 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                 }}
                 className="bg-transparent font-mono-num text-cyan-300 font-bold"
               >
-                <option value="4x2">4 × 2 (8 pad)</option>
-                <option value="4x4">4 × 4 (16 pad)</option>
-                <option value="6x4">6 × 4 (24 pad)</option>
-                <option value="8x4">8 × 4 (32 pad)</option>
-                <option value="8x8">8 × 8 (64 pad)</option>
+                <option value="4x2">{tr("4 × 2 (8 pad)")}</option>
+                <option value="4x4">{tr("4 × 4 (16 pad)")}</option>
+                <option value="6x4">{tr("6 × 4 (24 pad)")}</option>
+                <option value="8x4">{tr("8 × 4 (32 pad)")}</option>
+                <option value="8x8">{tr("8 × 8 (64 pad)")}</option>
               </select>
             </div>
           )}
@@ -478,7 +479,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
             }`}
           >
             <Settings2 className="w-3.5 h-3.5" />
-            {editMode ? 'Esci Modifica' : 'Modifica Pad'}
+            {editMode ? tr("Esci Modifica") : tr("Modifica Pad")}
           </button>
 
           <button
@@ -487,7 +488,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
             className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Square className="w-3.5 h-3.5" />
-            Ferma Tutto (Esc)
+            {tr("Ferma Tutto (Esc)")}
           </button>
         </div>
       </div>
@@ -556,12 +557,12 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                 </div>
                 <div className="text-[10px] text-slate-300/70 mt-0.5">
                   {editMode
-                    ? 'Clicca per configurare'
+                    ? tr("Clicca per configurare")
                     : isPlaying
-                      ? '▶ IN RIPRODUZIONE'
+                      ? tr("▶ IN RIPRODUZIONE")
                       : pad.audioDataUrl
-                        ? 'File Audio Custom'
-                        : `Synth: ${pad.synthPreset}`}
+                        ? tr("File Audio Custom")
+                        : tr("Synth: {synthPreset}", { synthPreset: pad.synthPreset })}
                 </div>
               </div>
             </button>
@@ -574,7 +575,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-[#111622] border border-white/15 p-5 flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">Configura Pad: {editingPad.label}</h3>
+              <h3 className="text-sm font-bold text-white">{tr("Configura Pad:")} {editingPad.label}</h3>
               <button
                 type="button"
                 onClick={() => setEditingPad(null)}
@@ -586,7 +587,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
-                <label className="text-[11px] text-slate-400 block mb-1">Nome Pad</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("Nome Pad")}</label>
                 <input
                   value={editingPad.label}
                   onChange={(e) => setEditingPad({ ...editingPad, label: e.target.value })}
@@ -594,7 +595,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                 />
               </div>
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Tasto PC</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("Tasto PC")}</label>
                 <input
                   maxLength={1}
                   value={editingPad.keyShortcut ?? ''}
@@ -606,7 +607,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Modalità</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("Modalità")}</label>
                 <select
                   value={editingPad.mode}
                   onChange={(e) =>
@@ -614,13 +615,13 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                   }
                   className="w-full h-9 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                 >
-                  <option value="oneshot">Completo (1×)</option>
-                  <option value="hold">Finché premuto</option>
-                  <option value="loop">Loop continuo</option>
+                  <option value="oneshot">{tr("Completo (1×)")}</option>
+                  <option value="hold">{tr("Finché premuto")}</option>
+                  <option value="loop">{tr("Loop continuo")}</option>
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">2° Tocco</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("2° Tocco")}</label>
                 <select
                   value={editingPad.retrigger}
                   onChange={(e) =>
@@ -631,13 +632,13 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                   }
                   className="w-full h-9 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                 >
-                  <option value="restart">Da capo</option>
-                  <option value="stop">Ferma</option>
-                  <option value="overlap">Sovrapponi</option>
+                  <option value="restart">{tr("Da capo")}</option>
+                  <option value="stop">{tr("Ferma")}</option>
+                  <option value="overlap">{tr("Sovrapponi")}</option>
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Choke Grp</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("Choke Grp")}</label>
                 <select
                   value={editingPad.chokeGroup}
                   onChange={(e) =>
@@ -645,10 +646,10 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                   }
                   className="w-full h-9 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                 >
-                  <option value={0}>Nessuno</option>
+                  <option value={0}>{tr("Nessuno")}</option>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((g) => (
                     <option key={g} value={g}>
-                      Gruppo {g}
+                      {tr("Gruppo")} {g}
                     </option>
                   ))}
                 </select>
@@ -657,7 +658,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Suono Synth Integrato</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("Suono Synth Integrato")}</label>
                 <select
                   value={editingPad.synthPreset}
                   onChange={(e) =>
@@ -669,18 +670,18 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                   }
                   className="w-full h-9 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                 >
-                  <option value="subdrop">Sub Drop 808</option>
-                  <option value="cinematic">Intro Synth</option>
-                  <option value="warmpad">Warm Pad</option>
-                  <option value="riser">Riser Tensione</option>
-                  <option value="applause">Applausi Live</option>
-                  <option value="countin">Count-In 1-2-3-4</option>
-                  <option value="airhorn">Stadium Horn</option>
-                  <option value="bell">Chime / Bell</option>
+                  <option value="subdrop">{tr("Sub Drop 808")}</option>
+                  <option value="cinematic">{tr("Intro Synth")}</option>
+                  <option value="warmpad">{tr("Warm Pad")}</option>
+                  <option value="riser">{tr("Riser Tensione")}</option>
+                  <option value="applause">{tr("Applausi Live")}</option>
+                  <option value="countin">{tr("Count-In 1-2-3-4")}</option>
+                  <option value="airhorn">{tr("Stadium Horn")}</option>
+                  <option value="bell">{tr("Chime / Bell")}</option>
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-slate-400 block mb-1">Colore Pad</label>
+                <label className="text-[11px] text-slate-400 block mb-1">{tr("Colore Pad")}</label>
                 <input
                   type="color"
                   value={editingPad.color}
@@ -692,7 +693,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
 
             <div className="flex items-center justify-between bg-[#080b12] p-2.5 rounded-xl border border-white/10">
               <span className="text-xs text-slate-300">
-                {editingPad.audioDataUrl ? 'File Audio Caricato ✓' : 'Oppure carica WAV/MP3/OGG:'}
+                {editingPad.audioDataUrl ? tr("File Audio Caricato ✓") : tr("Oppure carica WAV/MP3/OGG:")}
               </span>
               <div className="flex items-center gap-1.5">
                 {editingPad.audioDataUrl && (
@@ -705,7 +706,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                   </button>
                 )}
                 <label className="px-3 py-1 rounded-lg bg-cyan-600/25 border border-cyan-400/40 text-cyan-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" /> Carica File
+                  <Upload className="w-3.5 h-3.5" /> {tr("Carica File")}
                   <input
                     type="file"
                     accept="audio/*"
@@ -733,7 +734,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                 onClick={() => setEditingPad(null)}
                 className="px-4 py-1.5 rounded-lg bg-[#161d2e] text-slate-300 text-xs font-semibold cursor-pointer"
               >
-                Annulla
+                {tr("Annulla")}
               </button>
               <button
                 type="button"
@@ -750,7 +751,7 @@ export const SamplerView: React.FC<SamplerViewProps> = ({
                 }}
                 className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer"
               >
-                Salva Pad
+                {tr("Salva Pad")}
               </button>
             </div>
           </div>

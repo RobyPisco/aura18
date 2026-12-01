@@ -16,6 +16,8 @@ import {
   gainNormToDb,
   hpfHzToNorm,
   hpfNormToHz,
+  tx,
+  type Lang,
 } from '@aura18/shared';
 import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 
@@ -101,29 +103,31 @@ export class AiAssistantService {
 
     // Check vocal thinness / presence requests or run full mix check
     const vox = state.channels.find((c) => c.icon === 'vox') ?? state.channels[11];
-    if (vox && (lower.includes('voce') || lower.includes('sottile') || lower.includes('valuta'))) {
-      if (lower.includes('sottile') || lower.includes('calore') || lower.includes('corpo')) {
+    // Keywords in Italian, English and Spanish (the prompt is written in the user's language)
+    const has = (...words: string[]) => words.some((w) => lower.includes(w));
+    if (vox && has('voce', 'sottile', 'valuta', 'voice', 'vocal', 'thin', 'evaluate', 'check', 'voz', 'delgad', 'evalúa', 'evalua')) {
+      if (has('sottile', 'calore', 'corpo', 'thin', 'warm', 'body', 'delgad', 'cálid', 'calid', 'cuerpo')) {
         changes.push({
           stripId: vox.id,
           stripName: vox.name,
           path: 'eq.bands.0.f',
           value: eqFreqHzToNorm(180),
-          humanSummary: `${vox.name}: sposta Banda 1 a 180 Hz per dare corpo`,
+          humanSummary: tx('{name}: sposta Banda 1 a 180 Hz per dare corpo', { name: vox.name }),
         });
         changes.push({
           stripId: vox.id,
           stripName: vox.name,
           path: 'eq.bands.0.g',
           value: eqGainDbToNorm(2.5),
-          humanSummary: `${vox.name}: +2.5 dB a 180 Hz (più calore)`,
+          humanSummary: tx('{name}: +2.5 dB a 180 Hz (più calore)', { name: vox.name }),
         });
-      } else if (lower.includes('scura') || lower.includes('presenza') || lower.includes('buca')) {
+      } else if (has('scura', 'presenza', 'buca', 'dark', 'presence', 'cut through', 'oscura', 'presencia')) {
         changes.push({
           stripId: vox.id,
           stripName: vox.name,
           path: 'eq.bands.2.g',
           value: eqGainDbToNorm(4.0),
-          humanSummary: `${vox.name}: +4.0 dB presenza a 3.5 kHz`,
+          humanSummary: tx('{name}: +4.0 dB presenza a 3.5 kHz', { name: vox.name }),
         });
       }
     }
@@ -143,14 +147,14 @@ export class AiAssistantService {
             stripName: ch.name,
             path: 'preamp.hpfOn',
             value: true,
-            humanSummary: `${ch.name}: attiva Low-Cut (HPF) per pulire i sub`,
+            humanSummary: tx('{name}: attiva Low-Cut (HPF) per pulire i sub', { name: ch.name }),
           });
           changes.push({
             stripId: ch.id,
             stripName: ch.name,
             path: 'preamp.hpfFreq',
             value: hpfHzToNorm(100),
-            humanSummary: `${ch.name}: imposta Low-Cut a 100 Hz`,
+            humanSummary: tx('{name}: imposta Low-Cut a 100 Hz', { name: ch.name }),
           });
         }
         if (ch.fader > dbToFader(3)) {
@@ -159,7 +163,7 @@ export class AiAssistantService {
             stripName: ch.name,
             path: 'fader',
             value: dbToFader(0),
-            humanSummary: `${ch.name}: riporta fader a 0.0 dB per preservare headroom`,
+            humanSummary: tx('{name}: riporta fader a 0.0 dB per preservare headroom', { name: ch.name }),
           });
         }
       }
@@ -168,13 +172,14 @@ export class AiAssistantService {
     return {
       explanation:
         changes.length > 0
-          ? 'Analisi locale offline completata (nessuna API key Gemini inserita): ecco le ottimizzazioni consigliate in base allo stato attuale dell’XR18.'
-          : 'Il mix attuale ha già un buon headroom, HPF attivi sui canali giusti e livelli bilanciati! Inserisci una chiave API Gemini nelle impostazioni IA se vuoi suggerimenti conversazionali avanzati.',
+          ? tx('Analisi locale offline completata (nessuna API key Gemini inserita): ecco le ottimizzazioni consigliate in base allo stato attuale dell’XR18.')
+          : tx('Il mix attuale ha già un buon headroom, HPF attivi sui canali giusti e livelli bilanciati! Inserisci una chiave API Gemini nelle impostazioni IA se vuoi suggerimenti conversazionali avanzati.'),
       changes: changes.slice(0, 8),
     };
   }
 
-  public async ask(state: MixerState, userPrompt: string): Promise<AiSuggestionResponse> {
+  public async ask(state: MixerState, userPrompt: string, lang: Lang = 'it'): Promise<AiSuggestionResponse> {
+    const language = { it: 'italiano', en: 'inglese (English)', es: 'spagnolo (español)' }[lang] ?? 'italiano';
     if (!this.config.apiKey.trim()) {
       return this.runOfflineHeuristic(state, userPrompt);
     }
@@ -186,7 +191,7 @@ export class AiAssistantService {
       const response = await ai.interactions.create({
         model: this.config.model || 'gemini-4-hydrogen',
         system_instruction: `Sei un fonico live professionista esperto del mixer digitale Behringer X Air XR18.
-Rispondi SEMPRE in italiano in modo conciso e pratico.
+Rispondi SEMPRE in ${language} in modo conciso e pratico.
 Ricevi il riepilogo JSON del mixer XR18 (mai audio) e la richiesta dell'utente.
 Proponi modifiche mirate restituendo azioni con:
 - stripId (es. "ch/01".."ch/16", "bus/1".."bus/6", "lr")
@@ -194,7 +199,7 @@ Proponi modifiche mirate restituendo azioni con:
 - actionType: uno tra "faderDb" (-60..10), "gainDb" (-12..60), "hpfOn" (0 o 1), "hpfHz" (20..400), "eqOn" (0 o 1), "eqBandGainDb" (-15..15), "eqBandHz" (20..20000), "sendBusDb" (-60..10)
 - bandOrBusIndex: 0..3 per bande EQ (0..5 su bus/lr), oppure 0..5 per Bus 1..6
 - numericValue: il numero nella sua unità naturale (dB o Hz o 0/1)
-- humanSummary: descrizione chiara in italiano (es. "Lead Vox: +2.5 dB a 200 Hz").`,
+- humanSummary: descrizione chiara in ${language} (es. "Lead Vox: +2.5 dB a 200 Hz").`,
         input: `Stato attuale XR18:\n${summary}\n\nRichiesta fonico/band: ${userPrompt}`,
         response_format: {
           type: 'text',
@@ -259,13 +264,16 @@ Proponi modifiche mirate restituendo azioni con:
       }
 
       return {
-        explanation: parsed.explanation ?? 'Ecco i suggerimenti per il tuo XR18.',
+        explanation: parsed.explanation ?? tx('Ecco i suggerimenti per il tuo XR18.'),
         changes,
       };
     } catch (err) {
       const fallback = this.runOfflineHeuristic(state, userPrompt);
       return {
-        explanation: `Nota: chiamata Gemini API non riuscita (${err instanceof Error ? err.message : 'errore rete'}). Mostro l'analisi diagnostica locale:\n\n${fallback.explanation}`,
+        explanation: tx("Nota: chiamata Gemini API non riuscita ({err}). Mostro l'analisi diagnostica locale:\n\n{local}", {
+          err: err instanceof Error ? err.message : tx('errore rete'),
+          local: typeof fallback.explanation === 'string' ? tx(fallback.explanation) : fallback.explanation,
+        }),
         changes: fallback.changes,
       };
     }

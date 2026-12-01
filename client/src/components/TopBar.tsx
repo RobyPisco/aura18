@@ -24,6 +24,8 @@ import {
 import type { ConnectionStatus, Song } from '@aura18/shared';
 import { ALL_VIEWS } from './ViewLauncherModal';
 
+import { tr } from '@aura18/shared';
+import { LanguagePicker } from './LanguagePicker';
 export type ActiveTab =
   | 'mixer'
   | 'channel'
@@ -177,7 +179,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onOpenLauncher}
           className="h-7 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl bg-[#131a29] hover:bg-[#192338] border border-white/15 flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-all shrink-0 max-w-[165px] sm:max-w-none"
           style={{ boxShadow: `inset 0 -2px 0 ${currentView.accent}` }}
-          title="Apri il Menu completo delle Viste"
+          title={tr("Apri il Menu completo delle Viste")}
         >
           <span style={{ color: currentView.accent }}>
             <CurrentIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -215,13 +217,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </span>
                 <span className="hidden xl:inline">
                   {meta.id === 'mixer'
-                    ? 'Mixer'
+                    ? tr("Mixer")
                     : meta.id === 'monitor'
-                      ? 'Monitor'
+                      ? tr("Monitor")
                       : meta.id === 'stage'
-                        ? 'Palco'
+                        ? tr("Palco")
                         : meta.id === 'sampler'
-                          ? 'Pad'
+                          ? tr("Pad")
                           : meta.label.split(' ')[0]}
                 </span>
               </button>
@@ -237,7 +239,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onClearSolo}
             className="h-8 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-[0_0_16px_rgba(251,191,36,0.75)] animate-pulse cursor-pointer"
-            title="Spegni immediatamente tutti i SOLO attivi sul mixer"
+            title={tr("Spegni immediatamente tutti i SOLO attivi sul mixer")}
           >
             <Headphones className="w-3.5 h-3.5" />
             CLEAR SOLO ({soloCount})
@@ -260,7 +262,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       ? 'bg-red-600 text-white border-red-400 shadow-[0_0_10px_rgba(239,68,68,0.6)]'
                       : 'bg-[#131926] text-slate-400 border-white/10 hover:text-white'
                   }`}
-                  title={`Mute Group ${idx + 1}`}
+                  title={tr("Mute Group {v0}", { v0: idx + 1 })}
                 >
                   M{idx + 1}
                 </button>
@@ -272,7 +274,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={handleTap}
               className="h-8 px-2.5 rounded-xl bg-[#121826] hover:bg-[#1a2438] active:scale-95 border border-purple-400/35 text-[11px] font-mono-num font-bold text-purple-200 flex items-center gap-1.5 cursor-pointer transition-transform"
-              title="Batti a tempo col dito per sincronizzare all'istante il Delay FX dell'XR18"
+              title={tr("Batti a tempo col dito per sincronizzare all'istante il Delay FX dell'XR18")}
             >
               <Activity className="w-3.5 h-3.5 text-purple-400" />
               <span>{tappedBpm ? `${tappedBpm} BPM` : 'TAP FX'}</span>
@@ -303,7 +305,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={() => onSelectTab('recorder')}
             className="h-8 px-2.5 rounded-xl bg-red-600/25 hover:bg-red-600/40 border border-red-400 text-red-200 text-[11px] font-mono-num font-extrabold flex items-center gap-1.5 animate-pulse cursor-pointer"
-            title="Registrazione multitraccia WAV in corso — clicca per aprire il Registratore"
+            title={tr("Registrazione multitraccia WAV in corso — clicca per aprire il Registratore")}
           >
             <span className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]" />
             REC {Math.floor(recordingElapsedSec / 60)}:{String(Math.floor(recordingElapsedSec % 60)).padStart(2, '0')}
@@ -314,17 +316,17 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={() => onOpenQuickDrawer('monitor')}
             className="h-8 px-2.5 text-[11px] font-semibold text-emerald-300 hover:bg-white/5 cursor-pointer border-r border-white/10"
-            title="Apri Mix Monitor rapido"
+            title={tr("Apri Mix Monitor rapido")}
           >
-            Monitor
+            {tr("Monitor")}
           </button>
           <button
             type="button"
             onClick={() => onOpenQuickDrawer('tuner')}
             className="h-8 px-2.5 text-[11px] font-semibold text-cyan-300 hover:bg-white/5 cursor-pointer"
-            title="Apri Accordatore rapido"
+            title={tr("Apri Accordatore rapido")}
           >
-            Tuner
+            {tr("Tuner")}
           </button>
         </div>
 
@@ -332,7 +334,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenAi}
           className="hidden sm:flex h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-bold text-cyan-200 items-center gap-1 cursor-pointer"
-          title="Assistente Fonico IA (Gemini)"
+          title={tr("Assistente Fonico IA (Gemini)")}
         >
           <Bot className="w-3.5 h-3.5 text-cyan-300" />
           <span className="hidden xl:inline">IA</span>
@@ -345,10 +347,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg sm:rounded-xl bg-[#121826] border border-white/10 text-xs text-slate-300 hover:text-white disabled:opacity-30 flex items-center gap-1 cursor-pointer max-w-[230px]"
           title={
             undoLabel
-              ? `Annulla: ${undoLabel}\n(solo le tue modifiche, ne puoi annullare ancora ${undoCount})`
-              : 'Niente da annullare'
+              ? tr("Annulla: {undoLabel}\n(solo le tue modifiche, ne puoi annullare ancora {undoCount})", { undoLabel, undoCount })
+              : tr("Niente da annullare")
           }
-          aria-label={undoLabel ? `Annulla: ${undoLabel}` : 'Niente da annullare'}
+          aria-label={undoLabel ? tr("Annulla: {undoLabel}", { undoLabel }) : tr("Niente da annullare")}
         >
           <Undo2 className="w-3.5 h-3.5 shrink-0" />
           {undoLabel && <span className="hidden 2xl:inline truncate text-[11px]">{undoLabel}</span>}
@@ -366,7 +368,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
               : 'bg-[#121826] border-white/10 text-slate-300 hover:text-white'
           }`}
-          title={isFullscreen ? 'Esci da Schermo Intero' : 'Schermo Intero (nascondi barra browser)'}
+          title={isFullscreen ? tr("Esci da Schermo Intero") : tr("Schermo Intero (nascondi barra browser)")}
         >
           {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
@@ -381,7 +383,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ? 'bg-amber-500/20 border-amber-400/60 text-amber-200 animate-pulse'
                 : 'bg-[#121826] border-white/10 text-slate-300 hover:text-white'
             }`}
-            title="Snapshots/.SCN, Band/QR, Blocco Schermo PIN, GoPro & Ripristino"
+            title={tr("Snapshots/.SCN, Band/QR, Blocco Schermo PIN, GoPro & Ripristino")}
           >
             <Wrench className="w-3.5 h-3.5" />
             {pendingDevicesCount > 0 && (
@@ -395,6 +397,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <>
               <div className="fixed inset-0 z-40" onClick={() => setToolsOpen(false)} />
               <div className="absolute right-0 top-10 w-60 rounded-2xl bg-[#111726] border border-white/15 shadow-2xl p-1.5 z-50 flex flex-col gap-1">
+                <LanguagePicker className="px-3 py-1.5" />
                 <button
                   type="button"
                   onClick={() => {
@@ -403,7 +406,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }}
                   className="px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer"
                 >
-                  <Layers className="w-4 h-4 text-cyan-400" /> Snapshots, .SCN &amp; HW XR18
+                  <Layers className="w-4 h-4 text-cyan-400" /> {tr("Snapshots, .SCN & HW XR18")}
                 </button>
                 {canManageDevices && (
                   <button
@@ -414,7 +417,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     }}
                     className="px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer"
                   >
-                    <FolderOpen className="w-4 h-4 text-cyan-400" /> Profili (salva e carica la configurazione)
+                    <FolderOpen className="w-4 h-4 text-cyan-400" /> {tr("Profili (salva e carica la configurazione)")}
                   </button>
                 )}
                 {canManageDevices && (
@@ -427,7 +430,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     className="px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-semibold text-slate-200 flex items-center justify-between cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-emerald-400" /> Band / QR &amp; PIN
+                      <Users className="w-4 h-4 text-emerald-400" /> {tr("Band / QR & PIN")}
                     </span>
                     {pendingDevicesCount > 0 && (
                       <span className="px-1.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">
@@ -444,7 +447,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }}
                   className="px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer"
                 >
-                  <Video className="w-4 h-4 text-red-400" /> Videocamere GoPro
+                  <Video className="w-4 h-4 text-red-400" /> {tr("Videocamere GoPro")}
                 </button>
                 <button
                   type="button"
@@ -454,14 +457,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }}
                   className="px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-semibold text-amber-200 flex items-center gap-2 cursor-pointer"
                 >
-                  <Lock className="w-4 h-4 text-amber-400" /> Blocca Schermo (PIN)
+                  <Lock className="w-4 h-4 text-amber-400" /> {tr("Blocca Schermo (PIN)")}
                 </button>
                 <div className="h-px bg-white/10 my-0.5" />
                 {onSetSoloLevel && onSetSoloConfig && (
                   <div className="px-3 py-2 rounded-xl bg-[#090d16] border border-white/10 flex flex-col gap-2">
                     <div className="flex items-center justify-between text-[10px] font-bold text-cyan-300 uppercase">
                       <span className="flex items-center gap-1">
-                        <Headphones className="w-3 h-3" /> Cuffie / Solo XR18
+                        <Headphones className="w-3 h-3" /> {tr("Cuffie / Solo XR18")}
                       </span>
                       <span className="font-mono-num">{Math.round(soloLevel * 100)}%</span>
                     </div>
@@ -502,7 +505,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                             : 'bg-[#141c2e] text-slate-400 border-white/10'
                         }`}
                       >
-                        DIM -20dB
+                        {tr("DIM -20dB")}
                       </button>
                       <button
                         type="button"
@@ -527,11 +530,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onResetAll();
                   }}
                   className="px-3 py-2 rounded-xl hover:bg-amber-500/15 text-left text-xs font-semibold text-amber-300 flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
-                  title="Rimette sul mixer i valori di partenza di tutto quello che AURA ha cambiato"
+                  title={tr("Rimette sul mixer i valori di partenza di tutto quello che AURA ha cambiato")}
                 >
-                  <RotateCcw className="w-4 h-4" /> Ripristina tutto
+                  <RotateCcw className="w-4 h-4" /> {tr("Ripristina tutto")}
                   <span className="ml-auto font-normal text-slate-400">
-                    {sessionChanges === 0 ? 'nessuna modifica' : `${sessionChanges} ${sessionChanges === 1 ? 'modifica' : 'modifiche'}`}
+                    {sessionChanges === 0 ? tr("nessuna modifica") : `${sessionChanges} ${sessionChanges === 1 ? 'modifica' : 'modifiche'}`}
                   </span>
                 </button>
                 <button
@@ -542,9 +545,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onKeepChanges();
                   }}
                   className="px-3 py-2 rounded-xl hover:bg-white/5 text-left text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
-                  title="Le modifiche fatte finora diventano il nuovo punto di partenza"
+                  title={tr("Le modifiche fatte finora diventano il nuovo punto di partenza")}
                 >
-                  <Check className="w-4 h-4" /> Mantieni modifiche
+                  <Check className="w-4 h-4" /> {tr("Mantieni modifiche")}
                 </button>
               </div>
             </>
@@ -566,8 +569,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           }`}
           title={
             connection.mode === 'live'
-              ? `XR18 Live via ${mixerLinkLabel(connection.linkType, connection.linkInterface)} · Ping UDP: ${connection.pingMs ?? '—'} ms · Perdita pacchetti: ${connection.packetLossPct ?? 0}%`
-              : 'Modalità Simulatore Demo XR18 (Clicca per connettere il mixer reale)'
+              ? tr("XR18 Live via {v0} · Ping UDP: {v1} ms · Perdita pacchetti: {v2}%", { v0: mixerLinkLabel(connection.linkType, connection.linkInterface), v1: connection.pingMs ?? '—', v2: connection.packetLossPct ?? 0 })
+              : tr("Modalità Simulatore Demo XR18 (Clicca per connettere il mixer reale)")
           }
         >
           {!wsConnected ? (
@@ -578,7 +581,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <MixerLinkIcon linkType={connection.linkType} />
           )}
           <span className="hidden md:inline max-w-[110px] truncate">
-            {!wsConnected ? 'Offline' : connection.mode === 'demo' ? 'Demo XR18' : connection.mixerName}
+            {!wsConnected ? tr("Offline") : connection.mode === 'demo' ? tr("Demo XR18") : connection.mixerName}
           </span>
           {wsConnected && connection.mode === 'live' && connection.pingMs !== undefined && (
             <span

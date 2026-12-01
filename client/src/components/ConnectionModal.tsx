@@ -14,6 +14,7 @@ import {
 import type { ConnectionStatus } from '@aura18/shared';
 import type { DiscoveredMixer } from '../hooks/useMixerStore';
 
+import { tr } from '@aura18/shared';
 interface ConnectionModalProps {
   open: boolean;
   onClose: () => void;
@@ -68,7 +69,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
     if (
       syncDir === 'push' &&
       !window.confirm(
-        `Confermi di voler INVIARE la scena attuale di AURA 18 dentro il mixer XR18 (${targetIp}), sovrascrivendo il mix presente sul mixer?`,
+        tr("Confermi di voler INVIARE la scena attuale di AURA 18 dentro il mixer XR18 ({targetIp}), sovrascrivendo il mix presente sul mixer?", { targetIp }),
       )
     ) {
       return;
@@ -83,7 +84,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Radio className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-base font-bold text-white">Connessione &amp; Safe Sync Behringer XR18</h2>
+            <h2 className="text-base font-bold text-white">{tr("Connessione & Safe Sync Behringer XR18")}</h2>
           </div>
           <button
             type="button"
@@ -117,10 +118,10 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
             >
               <div className="flex items-center gap-2 text-cyan-300 font-semibold text-sm">
                 <Sparkles className="w-4 h-4" />
-                Simulatore XR18
+                {tr("Simulatore XR18")}
               </div>
               <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                Modalità demo offline con band virtuale, compressori e RTA 100 bande.
+                {tr("Modalità demo offline con band virtuale, compressori e RTA 100 bande.")}
               </p>
             </button>
 
@@ -137,7 +138,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     linkType={connection.mode === 'live' ? connection.linkType : undefined}
                     className="w-4 h-4"
                   />
-                  XR18 Reale (OSC)
+                  {tr("XR18 Reale (OSC)")}
                 </span>
                 {connection.mode === 'live' && connection.pingMs !== undefined && (
                   <span className="text-[10px] font-mono-num bg-emerald-500/20 px-1.5 py-0.5 rounded">
@@ -147,8 +148,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
               </div>
               <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
                 {connection.mode === 'live' && connection.firmware
-                  ? `${connection.mixerName} · FW ${connection.firmware} · Loss ${connection.packetLossPct ?? 0}% · via ${mixerLinkLabel(connection.linkType, connection.linkInterface)}`
-                  : 'Connessione diretta UDP porta 10024 via Ethernet o Wi-Fi.'}
+                  ? tr("{mixerName} · FW {firmware} · Loss {v2}% · via {v3}", { mixerName: connection.mixerName, firmware: connection.firmware, v2: connection.packetLossPct ?? 0, v3: mixerLinkLabel(connection.linkType, connection.linkInterface) })
+                  : tr("Connessione diretta UDP porta 10024 via Ethernet o Wi-Fi.")}
               </p>
             </div>
           </div>
@@ -157,7 +158,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
           <div className="p-3.5 rounded-xl bg-[#090d16] border border-white/10 flex flex-col gap-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              Direzione Sincronizzazione Iniziale (Safe Sync):
+              {tr("Direzione Sincronizzazione Iniziale (Safe Sync):")}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
@@ -171,10 +172,10 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
               >
                 <div className="text-xs font-extrabold flex items-center gap-1.5">
                   <DownloadCloud className="w-4 h-4 text-emerald-400" />
-                  Mixer → PC (Consigliato)
+                  {tr("Mixer → PC (Consigliato)")}
                 </div>
                 <div className="text-[10px] opacity-80 mt-0.5">
-                  Legge i parametri già presenti dentro l&apos;XR18 senza alterare il suono.
+                  {tr("Legge i parametri già presenti dentro l'XR18 senza alterare il suono.")}
                 </div>
               </button>
 
@@ -189,10 +190,10 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
               >
                 <div className="text-xs font-extrabold flex items-center gap-1.5">
                   <UploadCloud className="w-4 h-4 text-amber-400" />
-                  PC → Mixer (Invia Scena)
+                  {tr("PC → Mixer (Invia Scena)")}
                 </div>
                 <div className="text-[10px] opacity-80 mt-0.5">
-                  Carica dentro l&apos;XR18 la scena che hai preparato offline su questo PC.
+                  {tr("Carica dentro l'XR18 la scena che hai preparato offline su questo PC.")}
                 </div>
               </button>
             </div>
@@ -203,23 +204,23 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                   type="button"
                   onClick={() => {
                     onSyncNow('pull');
-                    setStatusNote('Richiesta lettura completa parametri dall’XR18 avviata!');
+                    setStatusNote(tr("Richiesta lettura completa parametri dall’XR18 avviata!"));
                   }}
                   className="px-3 py-1 rounded-lg bg-[#141d2f] hover:bg-[#1b2740] border border-white/10 text-[11px] font-bold text-emerald-300 cursor-pointer"
                 >
-                  Forza Lettura Mixer → PC
+                  {tr("Forza Lettura Mixer → PC")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm('Inviare tutti i parametri del PC all’XR18?')) {
+                    if (window.confirm(tr("Inviare tutti i parametri del PC all’XR18?"))) {
                       onSyncNow('push');
-                      setStatusNote('Invio scena completa PC → XR18 avviato!');
+                      setStatusNote(tr("Invio scena completa PC → XR18 avviato!"));
                     }
                   }}
                   className="px-3 py-1 rounded-lg bg-[#141d2f] hover:bg-[#1b2740] border border-white/10 text-[11px] font-bold text-amber-300 cursor-pointer"
                 >
-                  Forza Invio PC → Mixer
+                  {tr("Forza Invio PC → Mixer")}
                 </button>
               </div>
             )}
@@ -227,13 +228,13 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
 
           {/* Manual IP + Discovery */}
           <div className="flex flex-col gap-2.5">
-            <label className="text-xs font-semibold text-slate-300">Indirizzo IP dell&apos;XR18</label>
+            <label className="text-xs font-semibold text-slate-300">{tr("Indirizzo IP dell'XR18")}</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={ipInput}
                 onChange={(e) => setIpInput(e.target.value)}
-                placeholder="es. 192.168.1.50"
+                placeholder={tr("es. 192.168.1.50")}
                 className="flex-1 h-9 px-3 rounded-lg bg-[#080b12] border border-white/15 text-sm font-mono-num text-white focus:outline-none focus:border-cyan-400"
               />
               <button
@@ -241,22 +242,22 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                 onClick={() => connectWithSafeSync(ipInput)}
                 className="px-4 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition-colors"
               >
-                Connetti
+                {tr("Connetti")}
               </button>
               <button
                 type="button"
                 onClick={onDiscover}
                 className="px-3 h-9 rounded-lg bg-[#192133] hover:bg-[#232d45] border border-white/10 text-xs font-semibold text-cyan-300 flex items-center gap-1.5 cursor-pointer"
-                title="Invia broadcast OSC /xinfo in LAN"
+                title={tr("Invia broadcast OSC /xinfo in LAN")}
               >
                 <Search className="w-3.5 h-3.5" />
-                Cerca XR18
+                {tr("Cerca XR18")}
               </button>
             </div>
 
             {discovered.length > 0 && (
               <div className="mt-1 flex flex-col gap-1.5">
-                <span className="text-[11px] text-slate-400">Mixer trovati sulla rete (clicca per connettere):</span>
+                <span className="text-[11px] text-slate-400">{tr("Mixer trovati sulla rete (clicca per connettere):")}</span>
                 {discovered.map((m) => (
                   <button
                     key={m.ip}
@@ -282,7 +283,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
             <div className="p-3.5 rounded-xl bg-[#080b12] border border-white/10 flex flex-col gap-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
                 <Smartphone className="w-4 h-4 text-cyan-400" />
-                Accesso da iPad / Smartphone in Wi-Fi
+                {tr("Accesso da iPad / Smartphone in Wi-Fi")}
               </div>
               <div className="flex flex-wrap gap-2 mt-1">
                 {lanUrls.map((url) => (

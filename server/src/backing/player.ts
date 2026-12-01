@@ -1,3 +1,4 @@
+import { tk, tx, type Txt } from '@aura18/shared';
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { FRAME, OUTPUT_RATE, mixStems, type Mixdown } from './mixdown.js';
@@ -33,7 +34,7 @@ export interface PlayerState {
   positionSec: number;
   /** Which stems the loaded song has */
   stems: { base: boolean; click: boolean; cue: boolean };
-  message: string | null;
+  message: Txt | null;
 }
 
 interface Loaded extends Mixdown {
@@ -132,13 +133,13 @@ export class BackingPlayer extends EventEmitter {
     } catch (e) {
       if (token !== this.requestToken) return;
       this.current = null;
-      this.set({ status: 'error', songId, durationSec: 0, message: (e as Error).message });
+      this.set({ status: 'error', songId, durationSec: 0, message: tx((e as Error).message) });
     }
   }
 
   public async play(songId: string, stems: SongStems): Promise<boolean> {
     if (!this.sink.isAvailable()) {
-      this.set({ status: 'error', songId, message: 'La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.' });
+      this.set({ status: 'error', songId, message: tk('La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.') });
       return false;
     }
     this.stop();
@@ -147,7 +148,7 @@ export class BackingPlayer extends EventEmitter {
     try {
       loaded = await this.load(songId, stems);
     } catch (e) {
-      if (token === this.requestToken) this.set({ status: 'error', songId, message: (e as Error).message });
+      if (token === this.requestToken) this.set({ status: 'error', songId, message: tx((e as Error).message) });
       return false;
     }
     // Stop (or another Play) pressed while the song was being read: do nothing

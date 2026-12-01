@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { type MeterFrame, type MixerState, eqFreqNormToHz, formatHz } from '@aura18/shared';
+import { type MeterFrame, type MixerState, eqFreqNormToHz, formatHz, tr } from '@aura18/shared';
 import { Activity, Mic, MicOff, VolumeX, RefreshCw } from 'lucide-react';
 
 type SpecMode = 'bars' | 'line' | 'waterfall';
@@ -315,7 +315,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            Analizzatore
+            {tr("Analizzatore")}
           </button>
           <button
             type="button"
@@ -326,7 +326,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                 : 'bg-[#121724] text-slate-400 border-white/10'
             }`}
           >
-            Accordatore Stroboscopico
+            {tr("Accordatore Stroboscopico")}
           </button>
         </div>
 
@@ -341,7 +341,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
             }`}
           >
             {useMic ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-            {useMic ? 'Microfono Dispositivo ON' : 'Usa Mic PC / iPad'}
+            {useMic ? tr("Microfono Dispositivo ON") : tr("Usa Mic PC / iPad")}
           </button>
 
           {!useMic && subView === 'analyzer' && (
@@ -369,9 +369,9 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
               <div className="flex items-center gap-1.5">
                 {(
                   [
-                    ['bars', 'Barre RTA'],
-                    ['line', 'Linea FFT'],
-                    ['waterfall', 'Spettrogramma'],
+                    ['bars', tr("Barre RTA")],
+                    ['line', tr("Linea FFT")],
+                    ['waterfall', tr("Spettrogramma")],
                   ] as Array<[SpecMode, string]>
                 ).map(([m, lbl]) => (
                   <button
@@ -398,7 +398,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                       : 'bg-[#0b0f18] text-slate-400 border-white/10'
                   }`}
                 >
-                  Peak Hold
+                  {tr("Peak Hold")}
                 </button>
                 <button
                   type="button"
@@ -407,7 +407,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                   }}
                   className="px-2.5 py-1 rounded-lg text-[11px] bg-[#131926] text-slate-300 border border-white/10 flex items-center gap-1 cursor-pointer"
                 >
-                  <RefreshCw className="w-3 h-3" /> Reset Picchi
+                  <RefreshCw className="w-3 h-3" /> {tr("Reset Picchi")}
                 </button>
               </div>
             </div>
@@ -430,12 +430,12 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                   onChange={(e) => setTunerPreset(e.target.value as TunerPreset)}
                   className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs font-semibold text-white"
                 >
-                  <option value="chromatic">Cromatico</option>
-                  <option value="guitar">Chitarra Standard (EADGBE)</option>
-                  <option value="dropd">Chitarra Drop D</option>
-                  <option value="dadgad">Chitarra DADGAD</option>
-                  <option value="bass4">Basso 4 Corde</option>
-                  <option value="bass5">Basso 5 Corde</option>
+                  <option value="chromatic">{tr("Cromatico")}</option>
+                  <option value="guitar">{tr("Chitarra Standard (EADGBE)")}</option>
+                  <option value="dropd">{tr("Chitarra Drop D")}</option>
+                  <option value="dadgad">{tr("Chitarra DADGAD")}</option>
+                  <option value="bass4">{tr("Basso 4 Corde")}</option>
+                  <option value="bass5">{tr("Basso 5 Corde")}</option>
                 </select>
                 <div className="flex items-center gap-1.5 bg-[#070a10] px-2.5 h-9 rounded-lg border border-white/15 text-xs">
                   <span className="text-slate-400">A4:</span>
@@ -472,7 +472,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                         tunerStrip.id,
                         'on',
                         !tunerStrip.on,
-                        `Tuner Mute ${tunerStrip.name}`,
+                        tr("Tuner Mute {name}", { name: tunerStrip.name }),
                       )
                     }
                     className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
@@ -482,7 +482,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                     }`}
                   >
                     <VolumeX className="w-3.5 h-3.5" />
-                    {tunerStrip.on ? 'Muta Canale' : 'CANALE MUTATO'}
+                    {tunerStrip.on ? tr("Muta Canale") : 'CANALE MUTATO'}
                   </button>
                 )}
               </div>
@@ -499,7 +499,7 @@ export const AnalyzerTunerView: React.FC<AnalyzerTunerViewProps> = ({
                 <span className="text-2xl text-slate-400 align-top ml-1">{octave}</span>
               </div>
               <div className="text-xs font-mono-num text-slate-400">
-                {detectedFreq.toFixed(1)} Hz ·{' '}
+                {detectedFreq.toFixed(1)} {tr("Hz ·")}{' '}
                 <span className={inTune ? 'text-emerald-400 font-bold' : 'text-amber-300'}>
                   {cents > 0 ? `+${cents}` : cents} cent
                 </span>

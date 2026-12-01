@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import { MPEGDecoder } from 'mpg123-decoder';
 import { WavError, type MonoAudio } from './wav.js';
 
@@ -55,7 +56,7 @@ export async function decodeMp3(buf: Buffer): Promise<MonoAudio> {
   await decoder.ready;
   try {
     const r = decoder.decode(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
-    if (!r.samplesDecoded || !r.channelData.length) throw new WavError('MP3 illeggibile');
+    if (!r.samplesDecoded || !r.channelData.length) throw new WavError(tk('MP3 illeggibile'));
     const ch = r.channelData;
     const total = r.samplesDecoded;
     const mono = new Float32Array(total);

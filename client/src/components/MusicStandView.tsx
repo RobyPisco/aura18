@@ -7,8 +7,7 @@ import {
   type Song,
   type StageLiveSync,
   parseChordProLine,
-  transposeChord,
-} from '@aura18/shared';
+  transposeChord, tr } from '@aura18/shared';
 import {
   ChevronLeft,
   ChevronRight,
@@ -43,20 +42,20 @@ const DEFAULT_PEDAL_MAP: PedalMap = {
 };
 
 const ROLES: Array<{ id: string; label: string; defaultTranspose: number }> = [
-  { id: 'default', label: 'Predefinito (C)', defaultTranspose: 0 },
-  { id: 'vox', label: 'Voce', defaultTranspose: 0 },
-  { id: 'guitar', label: 'Chitarra', defaultTranspose: 0 },
-  { id: 'keys', label: 'Tastiera / Piano', defaultTranspose: 0 },
-  { id: 'bass', label: 'Basso', defaultTranspose: 0 },
-  { id: 'sax_eb', label: 'Sax Contralto (Mib +3)', defaultTranspose: 3 },
-  { id: 'trumpet_bb', label: 'Tromba / Sax Ten. (Sib +2)', defaultTranspose: 2 },
+  { id: 'default', label: tr("Predefinito (C)"), defaultTranspose: 0 },
+  { id: 'vox', label: tr("Voce"), defaultTranspose: 0 },
+  { id: 'guitar', label: tr("Chitarra"), defaultTranspose: 0 },
+  { id: 'keys', label: tr("Tastiera / Piano"), defaultTranspose: 0 },
+  { id: 'bass', label: tr("Basso"), defaultTranspose: 0 },
+  { id: 'sax_eb', label: tr("Sax Contralto (Mib +3)"), defaultTranspose: 3 },
+  { id: 'trumpet_bb', label: tr("Tromba / Sax Ten. (Sib +2)"), defaultTranspose: 2 },
 ];
 
 const INK_COLORS = [
-  { name: 'Rosso', hex: '#ef4444' },
-  { name: 'Giallo', hex: '#facc15' },
-  { name: 'Blu', hex: '#38bdf8' },
-  { name: 'Verde', hex: '#4ade80' },
+  { name: tr("Rosso"), hex: '#ef4444' },
+  { name: tr("Giallo"), hex: '#facc15' },
+  { name: tr("Blu"), hex: '#38bdf8' },
+  { name: tr("Verde"), hex: '#4ade80' },
 ];
 
 interface MusicStandViewProps {
@@ -446,7 +445,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               type="button"
               onClick={() => setSetlistPopupOpen(true)}
               className="text-sm font-bold text-amber-300 hover:underline truncate cursor-pointer"
-              title="Clicca per aprire la scaletta"
+              title={tr("Clicca per aprire la scaletta")}
             >
               {activeSong.title}
             </button>
@@ -456,7 +455,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             </span>
             {activeSong.whoStarts && (
               <span className="text-[11px] text-slate-400 hidden sm:inline truncate">
-                Inizia: <strong className="text-slate-200">{activeSong.whoStarts}</strong>
+                {tr("Inizia:")} <strong className="text-slate-200">{activeSong.whoStarts}</strong>
               </span>
             )}
           </div>
@@ -472,7 +471,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               onClick={() => setCompact(false)}
               className="px-2 py-1 rounded-lg bg-[#151c2c] text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
-              <ChevronDown className="w-3.5 h-3.5" /> Espandi
+              <ChevronDown className="w-3.5 h-3.5" /> {tr("Espandi")}
             </button>
           </div>
         </div>
@@ -485,7 +484,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 type="button"
                 onClick={() => setSetlistPopupOpen(true)}
                 className="text-left group cursor-pointer min-w-0"
-                title="Clicca sul titolo per cambiare brano dalla scaletta"
+                title={tr("Clicca sul titolo per cambiare brano dalla scaletta")}
               >
                 <div className="flex items-center gap-2">
                   <span className="text-xl font-bold text-white group-hover:text-cyan-300 transition-colors truncate">
@@ -495,7 +494,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 </div>
                 <div className="text-xs text-slate-400">
                   {activeSong.artist}
-                  {songPosition > 0 && ` · Brano ${songPosition} di ${setlistSongs.length}`}
+                  {songPosition > 0 && tr(" · Brano {songPosition} di {length}", { songPosition, length: setlistSongs.length })}
                 </div>
               </button>
             </div>
@@ -506,7 +505,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 value={roleId}
                 onChange={(e) => setRoleId(e.target.value)}
                 className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-slate-200"
-                title="Ruolo strumento su questo dispositivo"
+                title={tr("Ruolo strumento su questo dispositivo")}
               >
                 {ROLES.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -516,7 +515,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               </select>
 
               <div className="flex items-center gap-1 bg-[#070a10] px-1.5 h-8 rounded-lg border border-white/10 text-xs">
-                <span className="text-[10px] text-slate-400">Trasp</span>
+                <span className="text-[10px] text-slate-400">{tr("Trasp")}</span>
                 <button
                   type="button"
                   onClick={() => setTranspose((t) => t - 1)}
@@ -561,10 +560,10 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                     ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40'
                     : 'bg-white text-slate-900 border-white'
                 }`}
-                title="Tema scuro da palco (anche per i PDF)"
+                title={tr("Tema scuro da palco (anche per i PDF)")}
               >
                 {darkStage ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-                Scuro
+                {tr("Scuro")}
               </button>
 
               <button
@@ -575,27 +574,27 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                     ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
                     : 'bg-[#141a27] text-slate-300 border-white/10 hover:text-white'
                 }`}
-                title="Note scritte a mano & Evidenziatore sincronizzati"
+                title={tr("Note scritte a mano & Evidenziatore sincronizzati")}
               >
                 <Pencil className="w-3.5 h-3.5" />
-                Note
+                {tr("Note")}
               </button>
 
               <button
                 type="button"
                 onClick={() => setPedalModalOpen(true)}
                 className="h-8 px-2.5 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                title="Configura pedale Bluetooth (AirTurn, PageFlip...)"
+                title={tr("Configura pedale Bluetooth (AirTurn, PageFlip...)")}
               >
                 <Footprints className="w-3.5 h-3.5 text-cyan-400" />
-                Pedale
+                {tr("Pedale")}
               </button>
 
               <button
                 type="button"
                 onClick={() => setCompact(true)}
                 className="h-8 px-2 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 cursor-pointer"
-                title="Comprimi barra per massimo spazio spartito"
+                title={tr("Comprimi barra per massimo spazio spartito")}
               >
                 <ChevronUp className="w-4 h-4" />
               </button>
@@ -604,7 +603,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 type="button"
                 onClick={toggleFullscreen}
                 className="h-8 px-2 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 cursor-pointer"
-                title="Schermo intero"
+                title={tr("Schermo intero")}
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
               </button>
@@ -615,12 +614,12 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#070a11] px-3 py-1.5 rounded-xl border border-white/[0.07]">
             <div className="flex flex-wrap items-center gap-3">
               <span>
-                <span className="text-slate-500">Tonalità:</span>{' '}
+                <span className="text-slate-500">{tr("Tonalità:")}</span>{' '}
                 <strong className="font-mono-num text-cyan-300">{transposeChord(activeSong.key, transpose)}</strong>
               </span>
               {activeSong.startNote && (
                 <span>
-                  <span className="text-slate-500">Nota iniziale:</span>{' '}
+                  <span className="text-slate-500">{tr("Nota iniziale:")}</span>{' '}
                   <strong className="font-mono-num text-emerald-300">
                     {transposeChord(activeSong.startNote, transpose)}
                   </strong>
@@ -628,13 +627,13 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               )}
               {activeSong.whoStarts && (
                 <span>
-                  <span className="text-slate-500">Inizia:</span>{' '}
+                  <span className="text-slate-500">{tr("Inizia:")}</span>{' '}
                   <strong className="text-white">{activeSong.whoStarts}</strong>
                 </span>
               )}
               {activeSong.countIn && (
                 <span>
-                  <span className="text-slate-500">Conteggio:</span>{' '}
+                  <span className="text-slate-500">{tr("Conteggio:")}</span>{' '}
                   <strong className="text-amber-300">{activeSong.countIn}</strong>
                 </span>
               )}
@@ -645,7 +644,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
 
             {nextSong && (
               <div className="text-amber-300 font-semibold">
-                A seguire: {nextSong.title} <span className="text-slate-400 font-normal">({nextSong.key})</span>
+                {tr("A seguire:")} {nextSong.title} <span className="text-slate-400 font-normal">({nextSong.key})</span>
               </div>
             )}
           </div>
@@ -771,7 +770,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               tool === 'pen' ? 'bg-cyan-500/25 text-cyan-200' : 'text-slate-400'
             }`}
           >
-            <Pencil className="w-3.5 h-3.5" /> Penna
+            <Pencil className="w-3.5 h-3.5" /> {tr("Penna")}
           </button>
           <button
             type="button"
@@ -780,14 +779,14 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               tool === 'highlighter' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400'
             }`}
           >
-            <Highlighter className="w-3.5 h-3.5" /> Evidenzia
+            <Highlighter className="w-3.5 h-3.5" /> {tr("Evidenzia")}
           </button>
           <button
             type="button"
             onClick={() => setThick((v) => !v)}
             className="px-2 py-1 rounded-lg bg-[#1a2234] text-[11px] font-semibold text-slate-200 cursor-pointer"
           >
-            {thick ? 'Spesso' : 'Sottile'}
+            {thick ? tr("Spesso") : tr("Sottile")}
           </button>
           <button
             type="button"
@@ -796,7 +795,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               tool === 'eraser' ? 'bg-red-500/25 text-red-200' : 'text-slate-400'
             }`}
           >
-            <Eraser className="w-3.5 h-3.5" /> Gomma
+            <Eraser className="w-3.5 h-3.5" /> {tr("Gomma")}
           </button>
           <div className="w-px h-5 bg-white/15" />
           <button
@@ -804,7 +803,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             disabled={strokes.length === 0}
             onClick={() => persistStrokes(strokes.slice(0, -1))}
             className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 cursor-pointer"
-            title="Annulla ultimo tratto (Ctrl+Z)"
+            title={tr("Annulla ultimo tratto (Ctrl+Z)")}
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -812,10 +811,10 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             type="button"
             disabled={strokes.length === 0}
             onClick={() => {
-              if (window.confirm('Cancellare tutte le annotazioni su questo brano?')) persistStrokes([]);
+              if (window.confirm(tr("Cancellare tutte le annotazioni su questo brano?"))) persistStrokes([]);
             }}
             className="p-1.5 rounded-lg text-slate-300 hover:text-red-400 disabled:opacity-30 cursor-pointer"
-            title="Svuota pagina"
+            title={tr("Svuota pagina")}
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -824,7 +823,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             onClick={() => setDrawMode(false)}
             className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
           >
-            Fine
+            {tr("Fine")}
           </button>
         </div>
       )}
@@ -838,10 +837,10 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             onClick={() => prevSong && onActivateSong(prevSong)}
             className="px-3.5 h-8 rounded-lg bg-[#151c2c] hover:bg-[#1e2940] disabled:opacity-30 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
           >
-            <ChevronLeft className="w-4 h-4" /> {prevSong ? prevSong.title : 'Inizio'}
+            <ChevronLeft className="w-4 h-4" /> {prevSong ? prevSong.title : tr("Inizio")}
           </button>
           <span className="text-[11px] text-slate-500 hidden sm:inline">
-            Swipe ← → · Pedale ({pedalMap.prevSong}/{pedalMap.nextSong}) · Annotazioni sincronizzate ({strokes.length})
+            {tr("Swipe ← → · Pedale (")}{pedalMap.prevSong}/{pedalMap.nextSong}{tr(") · Annotazioni sincronizzate (")}{strokes.length})
           </span>
           <button
             type="button"
@@ -849,7 +848,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             onClick={() => nextSong && onActivateSong(nextSong)}
             className="px-3.5 h-8 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
           >
-            {nextSong ? nextSong.title : 'Fine'} <ChevronRight className="w-4 h-4" />
+            {nextSong ? nextSong.title : tr("Fine")} <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -866,7 +865,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
           >
             <div className="flex items-center justify-between pb-2 border-b border-white/10">
               <span className="text-sm font-bold text-white">
-                {activeSetlist?.name ?? 'Scaletta'}
+                {activeSetlist?.name ?? tr("Scaletta")}
               </span>
               <button
                 type="button"
@@ -911,7 +910,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <Footprints className="w-4 h-4 text-cyan-400" />
-                Assegnazione Pedale Bluetooth (AirTurn / PageFlip)
+                {tr("Assegnazione Pedale Bluetooth (AirTurn / PageFlip)")}
               </h3>
               <button
                 type="button"
@@ -928,10 +927,10 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             <div className="flex flex-col gap-2">
               {(
                 [
-                  ['scrollDown', 'Scorri giù / Avanti'],
-                  ['scrollUp', 'Scorri su / Indietro'],
-                  ['nextSong', 'Brano successivo'],
-                  ['prevSong', 'Brano precedente'],
+                  ['scrollDown', tr("Scorri giù / Avanti")],
+                  ['scrollUp', tr("Scorri su / Indietro")],
+                  ['nextSong', tr("Brano successivo")],
+                  ['prevSong', tr("Brano precedente")],
                 ] as Array<[keyof PedalMap, string]>
               ).map(([action, label]) => {
                 const learning = learningAction === action;
@@ -950,7 +949,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                           : 'bg-[#151c2c] text-cyan-300 border-white/10'
                       }`}
                     >
-                      {learning ? 'Premi il pedale…' : pedalMap[action]}
+                      {learning ? tr("Premi il pedale…") : pedalMap[action]}
                     </button>
                   </div>
                 );
@@ -966,7 +965,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 }}
                 className="text-xs text-slate-400 hover:text-white cursor-pointer"
               >
-                Ripristina predefiniti
+                {tr("Ripristina predefiniti")}
               </button>
               <button
                 type="button"
@@ -976,7 +975,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 }}
                 className="px-4 py-1.5 rounded-lg bg-cyan-600 text-white text-xs font-bold cursor-pointer"
               >
-                Chiudi
+                {tr("Chiudi")}
               </button>
             </div>
           </div>

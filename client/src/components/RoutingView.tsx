@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { type MixerState, XR18_COLORS } from '@aura18/shared';
+import { type MixerState, XR18_COLORS, tr } from '@aura18/shared';
 import { Cable, Usb, Mic, Radio, ArrowRight, Sparkles } from 'lucide-react';
 import { ChannelIcon } from './ChannelIcon';
 
@@ -20,11 +20,11 @@ interface RoutingViewProps {
 type RoutingSubTab = 'inputs' | 'outputs' | 'usb_sends' | 'p16';
 
 const TAP_POS_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 0, label: 'Analog / In Diretto' },
-  { value: 2, label: 'Pre-EQ' },
-  { value: 4, label: 'Post-EQ' },
-  { value: 6, label: 'Pre-Fader' },
-  { value: 8, label: 'Post-Fader' },
+  { value: 0, label: tr("Analog / In Diretto") },
+  { value: 2, label: tr("Pre-EQ") },
+  { value: 4, label: tr("Post-EQ") },
+  { value: 6, label: tr("Pre-Fader") },
+  { value: 8, label: tr("Post-Fader") },
 ];
 
 export const RoutingView: React.FC<RoutingViewProps> = ({
@@ -46,15 +46,15 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
       value: idx,
       label: ch.name?.trim() ? `CH ${String(idx + 1).padStart(2, '0')} · ${ch.name.trim()}` : `CH ${String(idx + 1).padStart(2, '0')}`,
     })),
-    { value: 16, label: 'Aux L (17)' },
-    { value: 17, label: 'Aux R (18)' },
+    { value: 16, label: tr("Aux L (17)") },
+    { value: 17, label: tr("Aux R (18)") },
     ...state.fxReturns.flatMap((fx, i) => [
       { value: 18 + i * 2, label: fx.name?.trim() ? `FX ${i + 1} L (${fx.name.trim()})` : `FX ${i + 1} L` },
       { value: 19 + i * 2, label: fx.name?.trim() ? `FX ${i + 1} R (${fx.name.trim()})` : `FX ${i + 1} R` },
     ]),
-    ...state.buses.map((b, i) => ({ value: 26 + i, label: b.name?.trim() ? `Bus ${i + 1} (${b.name.trim()})` : `Bus ${i + 1}` })),
-    { value: 36, label: 'Main L' },
-    { value: 37, label: 'Main R' },
+    ...state.buses.map((b, i) => ({ value: 26 + i, label: b.name?.trim() ? tr("Bus {v0} ({v1})", { v0: i + 1, v1: b.name.trim() }) : tr("Bus {v0}", { v0: i + 1 }) })),
+    { value: 36, label: tr("Main L") },
+    { value: 37, label: tr("Main R") },
   ];
 
   const routing = state.routing ?? {
@@ -75,10 +75,10 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Cable className="w-4 h-4 text-cyan-400" />
-              Patchbay Completa XR18 (Ingressi, Uscite XLR, USB 1–18 &amp; Ultranet P16)
+              {tr("Patchbay Completa XR18 (Ingressi, Uscite XLR, USB 1–18 & Ultranet P16)")}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Configura sorgenti analogiche/USB, tap point delle 6 uscite Aux XLR, mandate di registrazione USB e Ultranet P16.
+              {tr("Configura sorgenti analogiche/USB, tap point delle 6 uscite Aux XLR, mandate di registrazione USB e Ultranet P16.")}
             </p>
           </div>
 
@@ -93,7 +93,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
               }`}
             >
               <Mic className="w-4 h-4" />
-              Live / Rec (Analog)
+              {tr("Live / Rec (Analog)")}
             </button>
             <button
               type="button"
@@ -105,7 +105,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
               }`}
             >
               <Usb className="w-4 h-4" />
-              Soundcheck Virtuale
+              {tr("Soundcheck Virtuale")}
             </button>
             {onOpenRecorder && (
               <button
@@ -113,7 +113,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                 onClick={onOpenRecorder}
                 className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-600/20 hover:bg-red-600/30 border border-red-400/50 text-red-200 cursor-pointer transition-all"
               >
-                ● Registratore 18×18 →
+                {tr("● Registratore 18×18 →")}
               </button>
             )}
           </div>
@@ -124,10 +124,10 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                ['inputs', 'Ingressi CH 1–16'],
-                ['outputs', 'Uscite XLR (Aux 1–6 & Main)'],
-                ['usb_sends', 'Mandate USB 1–18 (Tap Point)'],
-                ['p16', 'Ultranet P16 (1–16)'],
+                ['inputs', tr("Ingressi CH 1–16")],
+                ['outputs', tr("Uscite XLR (Aux 1–6 & Main)")],
+                ['usb_sends', tr("Mandate USB 1–18 (Tap Point)")],
+                ['p16', tr("Ultranet P16 (1–16)")],
               ] as Array<[RoutingSubTab, string]>
             ).map(([id, label]) => (
               <button
@@ -147,31 +147,31 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-amber-400" /> Preset:
+              <Sparkles className="w-3 h-3 text-amber-400" /> {tr("Preset:")}
             </span>
             <button
               type="button"
               onClick={() => onApplyRoutingPreset('live_default')}
               className="px-2.5 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] border border-white/10 text-[11px] font-semibold text-slate-200 cursor-pointer"
-              title="USB 1-16 = Analog Pre-EQ, USB 17-18 = Main LR, Aux 1-6 = Bus 1-6 Post-Fader"
+              title={tr("USB 1-16 = Analog Pre-EQ, USB 17-18 = Main LR, Aux 1-6 = Bus 1-6 Post-Fader")}
             >
-              Standard Live
+              {tr("Standard Live")}
             </button>
             <button
               type="button"
               onClick={() => onApplyRoutingPreset('rec_post_eq')}
               className="px-2.5 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] border border-white/10 text-[11px] font-semibold text-cyan-300 cursor-pointer"
-              title=" Imposta le 16 uscite USB su Post-EQ per registrare i canali già equalizzati"
+              title={tr(" Imposta le 16 uscite USB su Post-EQ per registrare i canali già equalizzati")}
             >
-              USB Rec Post-EQ
+              {tr("USB Rec Post-EQ")}
             </button>
             <button
               type="button"
               onClick={() => onApplyRoutingPreset('iem_prefader')}
               className="px-2.5 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] border border-white/10 text-[11px] font-semibold text-emerald-300 cursor-pointer"
-              title="Imposta le 6 uscite fisiche Aux 1-6 su Bus 1-6 Pre-Fader"
+              title={tr("Imposta le 6 uscite fisiche Aux 1-6 su Bus 1-6 Pre-Fader")}
             >
-              Aux IEM Pre-Fader
+              {tr("Aux IEM Pre-Fader")}
             </button>
           </div>
         </div>
@@ -181,9 +181,9 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div className="console-panel rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Patch Ingressi CH 01 – CH 16 ({16 - usbCount} Analog · {usbCount} USB)
+                {tr("Patch Ingressi CH 01 – CH 16 (")}{16 - usbCount} {tr("Analog ·")} {usbCount} USB)
               </h3>
-              <span className="text-[11px] text-slate-500">Clicca su un canale per commutare la sorgente</span>
+              <span className="text-[11px] text-slate-500">{tr("Clicca su un canale per commutare la sorgente")}</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -195,7 +195,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                     key={ch.id}
                     type="button"
                     onClick={() =>
-                      onChangeParam(ch.id, 'preamp.usbReturn', !isUsb, `${ch.name} Sorgente`)
+                      onChangeParam(ch.id, 'preamp.usbReturn', !isUsb, tr("{name} Sorgente", { name: ch.name }))
                     }
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                       isUsb
@@ -246,7 +246,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div className="console-panel rounded-2xl p-4 flex flex-col gap-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
               <Radio className="w-3.5 h-3.5 text-emerald-400" />
-              Connettori Fisici XLR sull&apos;XR18 (`/routing/aux/01..06` e `/routing/main/01..02`)
+              {tr("Connettori Fisici XLR sull'XR18 (`/routing/aux/01..06` e `/routing/main/01..02`)")}
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -270,7 +270,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                   >
                     {sourceOptions.map((o) => (
                       <option key={o.value} value={o.value}>
-                        Sorgente: {o.label}
+                        {tr("Sorgente:")} {o.label}
                       </option>
                     ))}
                   </select>
@@ -281,7 +281,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                   >
                     {TAP_POS_OPTIONS.map((t) => (
                       <option key={t.value} value={t.value}>
-                        Tap: {t.label}
+                        {tr("Tap:")} {t.label}
                       </option>
                     ))}
                   </select>
@@ -297,7 +297,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                     <span className="text-xs font-mono-num font-bold text-red-400">
                       MAIN OUT {idx === 0 ? 'L' : 'R'} (XLR)
                     </span>
-                    <span className="text-[10px] text-slate-300">Master PA</span>
+                    <span className="text-[10px] text-slate-300">{tr("Master PA")}</span>
                   </div>
                   <select
                     value={patch.src}
@@ -306,7 +306,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                   >
                     {sourceOptions.map((o) => (
                       <option key={o.value} value={o.value}>
-                        Sorgente: {o.label}
+                        {tr("Sorgente:")} {o.label}
                       </option>
                     ))}
                   </select>
@@ -317,7 +317,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                   >
                     {TAP_POS_OPTIONS.map((t) => (
                       <option key={t.value} value={t.value}>
-                        Tap: {t.label}
+                        {tr("Tap:")} {t.label}
                       </option>
                     ))}
                   </select>
@@ -332,10 +332,10 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div className="console-panel rounded-2xl p-4 flex flex-col gap-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Mandate Registrazione USB 1 – 18 (`/routing/usb/01..18`)
+                {tr("Mandate Registrazione USB 1 – 18 (`/routing/usb/01..18`)")}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Scegli cosa inviare al PC su ciascuno dei 18 canali USB e se registrare pulito (<strong>Analog Diretto</strong>) o processato (<strong>Post-EQ / Post-Fader</strong>).
+                {tr("Scegli cosa inviare al PC su ciascuno dei 18 canali USB e se registrare pulito (")}<strong>{tr("Analog Diretto")}</strong>{tr(") o processato (")}<strong>{tr("Post-EQ / Post-Fader")}</strong>).
               </p>
             </div>
 
@@ -383,10 +383,10 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div className="console-panel rounded-2xl p-4 flex flex-col gap-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Ultranet P16 Personal Monitor 1 – 16 (`/routing/p16/01..16`)
+                {tr("Ultranet P16 Personal Monitor 1 – 16 (`/routing/p16/01..16`)")}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Configura i 16 canali digitali sulla porta Ultranet RJ45 per mixer personali Powerplay P16-M o diffusori Turbosound iQ.
+                {tr("Configura i 16 canali digitali sulla porta Ultranet RJ45 per mixer personali Powerplay P16-M o diffusori Turbosound iQ.")}
               </p>
             </div>
 

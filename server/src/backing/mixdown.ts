@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import fs from 'node:fs';
 import { decodeWav, resample, type MonoAudio } from './wav.js';
 import { decodeMp3 } from './mp3.js';
@@ -40,7 +41,7 @@ export async function mixStems(stems: SongStems): Promise<Mixdown> {
     return resample(audio, OUTPUT_RATE);
   };
   const [base, click, cue] = await Promise.all([read(stems.base), read(stems.click), read(stems.cue)]);
-  if (!base && !click && !cue) throw new Error('Nessuna traccia trovata per questo brano');
+  if (!base && !click && !cue) throw new Error(tk('Nessuna traccia trovata per questo brano'));
   const frames = Math.max(base?.length ?? 0, click?.length ?? 0, cue?.length ?? 0);
   const pcm = new Float32Array(frames * 2);
   let top = 0;

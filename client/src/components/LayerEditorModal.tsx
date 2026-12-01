@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Check, Layers } from 'lucide-react';
-import { type ChannelStripState, type MixerState, XR18_COLORS, stripDisplayName } from '@aura18/shared';
+import { type ChannelStripState, type MixerState, XR18_COLORS, stripDisplayName, tr } from '@aura18/shared';
 import { ChannelIcon } from './ChannelIcon';
 
 export interface CustomLayer {
@@ -36,10 +36,10 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
   if (!open) return null;
 
   const groups: Array<{ title: string; items: ChannelStripState[] }> = [
-    { title: 'Ingressi CH 01–16', items: state.channels },
-    { title: 'Aux & FX Return', items: [state.aux, ...state.fxReturns] },
-    { title: 'Bus 1–6', items: state.buses },
-    { title: 'DCA 1–4', items: state.dcas },
+    { title: tr("Ingressi CH 01–16"), items: state.channels },
+    { title: tr("Aux & FX Return"), items: [state.aux, ...state.fxReturns] },
+    { title: tr("Bus 1–6"), items: state.buses },
+    { title: tr("DCA 1–4"), items: state.dcas },
   ];
 
   const allMap = new Map<string, ChannelStripState>();
@@ -65,7 +65,7 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
     if (stripIds.length === 0) return;
     onSave({
       id: editingLayer?.id ?? `custom-${Date.now()}`,
-      label: label.trim() || 'Vista Custom',
+      label: label.trim() || tr("Vista Custom"),
       color,
       stripIds,
     });
@@ -82,7 +82,7 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Layers className="w-5 h-5 text-cyan-400" />
             <h2 className="text-base font-bold text-white">
-              {editingLayer ? `Modifica vista "${editingLayer.label}"` : 'Nuova Vista Personalizzata'}
+              {editingLayer ? tr("Modifica vista \"{label}\"", { label: editingLayer.label }) : tr("Nuova Vista Personalizzata")}
             </h2>
           </div>
           <button
@@ -98,18 +98,18 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
           {/* Name & Color */}
           <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-end">
             <div className="flex-1 w-full">
-              <label className="text-xs font-semibold text-slate-300 block mb-1">Nome della vista</label>
+              <label className="text-xs font-semibold text-slate-300 block mb-1">{tr("Nome della vista")}</label>
               <input
                 type="text"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="es. Live Essenziali, Voci + Basi, Frontline..."
+                placeholder={tr("es. Live Essenziali, Voci + Basi, Frontline...")}
                 className="w-full h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-sm text-white focus:outline-none focus:border-cyan-400"
                 autoFocus
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-300 block mb-1">Colore tab</label>
+              <label className="text-xs font-semibold text-slate-300 block mb-1">{tr("Colore tab")}</label>
               <div className="flex items-center gap-1.5 h-9">
                 {LAYER_COLORS.map((hex) => (
                   <button
@@ -166,7 +166,7 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
             <div className="lg:col-span-2 bg-[#080b12] rounded-xl border border-white/10 p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-300">
-                  Ordine canali ({stripIds.length})
+                  {tr("Ordine canali (")}{stripIds.length})
                 </span>
                 {stripIds.length > 0 && (
                   <button
@@ -174,14 +174,14 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
                     onClick={() => setStripIds([])}
                     className="text-[10px] text-slate-400 hover:text-red-400 cursor-pointer"
                   >
-                    Svuota
+                    {tr("Svuota")}
                   </button>
                 )}
               </div>
 
               {stripIds.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-center text-xs text-slate-500 p-4">
-                  Seleziona a sinistra i canali che vuoi includere in questa vista.
+                  {tr("Seleziona a sinistra i canali che vuoi includere in questa vista.")}
                 </div>
               ) : (
                 <div className="flex flex-col gap-1 overflow-y-auto max-h-[340px]">
@@ -247,7 +247,7 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-500/40 text-red-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Elimina vista
+                {tr("Elimina vista")}
               </button>
             )}
           </div>
@@ -257,7 +257,7 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
               onClick={onClose}
               className="px-4 py-1.5 rounded-lg bg-[#161d2e] text-slate-300 hover:text-white text-xs font-semibold cursor-pointer"
             >
-              Annulla
+              {tr("Annulla")}
             </button>
             <button
               type="submit"
@@ -265,7 +265,7 @@ export const LayerEditorModal: React.FC<LayerEditorModalProps> = ({
               className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Salva Vista
+              {tr("Salva Vista")}
             </button>
           </div>
         </div>

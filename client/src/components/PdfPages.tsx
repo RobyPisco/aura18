@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
+import { tr } from '@aura18/shared';
 interface PdfPagesProps {
   /** Address of the PDF on the AURA server */
   url: string;
@@ -97,17 +98,17 @@ export const PdfPages: React.FC<PdfPagesProps> = ({ url, dark, onLayout }) => {
 
   return (
     <div ref={hostRef} className="w-full">
-      {!doc && !error && <p className="p-6 text-[15px] opacity-70">Caricamento dello spartito…</p>}
+      {!doc && !error && <p className="p-6 text-[15px] opacity-70">{tr("Caricamento dello spartito…")}</p>}
       {error && (
         <p className="p-6 text-[15px]">
-          Non riesco ad aprire il PDF di questo brano. Prova a caricarlo di nuovo dalla scheda del brano.
+          {tr("Non riesco ad aprire il PDF di questo brano. Prova a caricarlo di nuovo dalla scheda del brano.")}
         </p>
       )}
       {doc &&
         Array.from({ length: doc.numPages }, (_, i) => (
           <canvas
             key={i}
-            aria-label={`Pagina ${i + 1} di ${doc.numPages}`}
+            aria-label={tr("Pagina {v0} di {numPages}", { v0: i + 1, numPages: doc.numPages })}
             className="block w-full"
             style={dark ? { filter: 'invert(0.92) hue-rotate(180deg) contrast(1.05)' } : undefined}
           />

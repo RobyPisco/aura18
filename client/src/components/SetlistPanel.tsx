@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { Setlist, SetlistMarker, ShowState, Song } from '@aura18/shared';
 import { ArrowDown, ArrowUp, Check, GripVertical, Plus, Printer, Settings2, SplitSquareVertical, Trash2, X } from 'lucide-react';
 
+import { tr } from '@aura18/shared';
 export const formatDuration = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
   const h = Math.floor(s / 3600);
@@ -155,24 +156,24 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
             setRenaming(null);
           }}
         >
-          <input autoFocus value={renaming.label} onChange={(e) => setRenaming({ id: m.id, label: e.target.value })} aria-label="Nome del divisore" className={`${field} flex-1 h-8`} />
-          <button type="submit" className="p-1.5 text-emerald-300 cursor-pointer" aria-label="Salva nome">
+          <input autoFocus value={renaming.label} onChange={(e) => setRenaming({ id: m.id, label: e.target.value })} aria-label={tr("Nome del divisore")} className={`${field} flex-1 h-8`} />
+          <button type="submit" className="p-1.5 text-emerald-300 cursor-pointer" aria-label={tr("Salva nome")}>
             <Check className="w-4 h-4" />
           </button>
         </form>
       ) : (
-        <button type="button" onClick={() => setRenaming({ id: m.id, label: m.label })} className="flex-1 text-left text-sm font-bold text-amber-200 cursor-pointer" title="Cambia nome">
+        <button type="button" onClick={() => setRenaming({ id: m.id, label: m.label })} className="flex-1 text-left text-sm font-bold text-amber-200 cursor-pointer" title={tr("Cambia nome")}>
           {m.label}
           {pos < setlistSongs.length && <span className="ml-2 font-normal text-[11px] text-slate-400">{formatDuration(blockDuration(m.index))}</span>}
         </button>
       )}
-      <button type="button" disabled={m.index <= 0} onClick={() => updateMarker(m.id, { index: m.index - 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${m.label} su`}>
+      <button type="button" disabled={m.index <= 0} onClick={() => updateMarker(m.id, { index: m.index - 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {label} su", { label: m.label })}>
         <ArrowUp className="w-3.5 h-3.5" />
       </button>
-      <button type="button" disabled={m.index >= setlistSongs.length} onClick={() => updateMarker(m.id, { index: m.index + 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${m.label} giù`}>
+      <button type="button" disabled={m.index >= setlistSongs.length} onClick={() => updateMarker(m.id, { index: m.index + 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {label} giù", { label: m.label })}>
         <ArrowDown className="w-3.5 h-3.5" />
       </button>
-      <button type="button" onClick={() => deleteMarker(m.id)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" aria-label={`Elimina ${m.label}`}>
+      <button type="button" onClick={() => deleteMarker(m.id)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" aria-label={tr("Elimina {label}", { label: m.label })}>
         <X className="w-3.5 h-3.5" />
       </button>
     </div>
@@ -190,12 +191,12 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
               void createSetlist();
             }}
           >
-            <input autoFocus value={creating} maxLength={60} onChange={(e) => setCreating(e.target.value)} placeholder="Nome della nuova scaletta" aria-label="Nome della nuova scaletta" className={`${field} flex-1`} />
+            <input autoFocus value={creating} maxLength={60} onChange={(e) => setCreating(e.target.value)} placeholder={tr("Nome della nuova scaletta")} aria-label={tr("Nome della nuova scaletta")} className={`${field} flex-1`} />
             <button type="submit" disabled={!creating.trim()} className="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer disabled:opacity-40">
-              Crea
+              {tr("Crea")}
             </button>
             <button type="button" onClick={() => setCreating(null)} className={smallBtn}>
-              Annulla
+              {tr("Annulla")}
             </button>
           </form>
         ) : (
@@ -203,7 +204,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <select
                 value={activeSetlist?.id ?? ''}
-                aria-label="Scaletta"
+                aria-label={tr("Scaletta")}
                 onChange={async (e) => {
                   setEditing(null);
                   const d = await post('/api/show/activate', { activeSetlistId: e.target.value });
@@ -218,7 +219,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                 ))}
               </select>
               <button type="button" onClick={() => setCreating('')} className={smallBtn}>
-                <Plus className="w-3.5 h-3.5" /> Nuova
+                <Plus className="w-3.5 h-3.5" /> {tr("Nuova")}
               </button>
               {activeSetlist && (
                 <button
@@ -229,15 +230,15 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                   }}
                   className={smallBtn}
                   aria-expanded={Boolean(editing)}
-                  aria-label="Impostazioni della scaletta"
-                  title="Nome, data, luogo, elimina"
+                  aria-label={tr("Impostazioni della scaletta")}
+                  title={tr("Nome, data, luogo, elimina")}
                 >
                   <Settings2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
             <button type="button" onClick={print} disabled={!activeSetlist} className={smallBtn}>
-              <Printer className="w-3.5 h-3.5 text-cyan-400" /> Stampa
+              <Printer className="w-3.5 h-3.5 text-cyan-400" /> {tr("Stampa")}
             </button>
           </>
         )}
@@ -254,41 +255,41 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
           }}
         >
           <label className="flex flex-col gap-1 text-[11px] text-slate-400">
-            Nome
+            {tr("Nome")}
             <input value={editing.name} maxLength={60} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={field} />
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1 text-[11px] text-slate-400">
-              Data
+              {tr("Data")}
               <input type="date" value={editing.date ?? ''} onChange={(e) => setEditing({ ...editing, date: e.target.value })} className={field} />
             </label>
             <label className="flex flex-col gap-1 text-[11px] text-slate-400">
-              Luogo
-              <input value={editing.venue ?? ''} maxLength={80} onChange={(e) => setEditing({ ...editing, venue: e.target.value })} placeholder="es. Pub Centrale" className={field} />
+              {tr("Luogo")}
+              <input value={editing.venue ?? ''} maxLength={80} onChange={(e) => setEditing({ ...editing, venue: e.target.value })} placeholder={tr("es. Pub Centrale")} className={field} />
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {confirmDelete ? (
               <span className="flex items-center gap-2 text-xs text-slate-300">
-                Eliminare “{activeSetlist.name}”? I brani restano nel repertorio.
+                {tr("Eliminare “")}{activeSetlist.name}{tr("”? I brani restano nel repertorio.")}
                 <button type="button" onClick={deleteSetlist} className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer">
-                  Elimina
+                  {tr("Elimina")}
                 </button>
                 <button type="button" onClick={() => setConfirmDelete(false)} className="h-8 px-2 text-slate-400 cursor-pointer">
-                  Annulla
+                  {tr("Annulla")}
                 </button>
               </span>
             ) : (
               <button type="button" onClick={() => setConfirmDelete(true)} className="h-8 px-2.5 rounded-lg text-xs text-slate-400 hover:text-red-400 flex items-center gap-1 cursor-pointer">
-                <Trash2 className="w-3.5 h-3.5" /> Elimina scaletta
+                <Trash2 className="w-3.5 h-3.5" /> {tr("Elimina scaletta")}
               </button>
             )}
             <div className="flex gap-2">
               <button type="button" onClick={() => setEditing(null)} className={smallBtn}>
-                Annulla
+                {tr("Annulla")}
               </button>
               <button type="submit" className="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer">
-                Salva
+                {tr("Salva")}
               </button>
             </div>
           </div>
@@ -301,11 +302,11 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
           <span>
             {[formatDate(activeSetlist.date), activeSetlist.venue].filter(Boolean).join(', ')}
             {activeSetlist.date || activeSetlist.venue ? ' — ' : ''}
-            {setlistSongs.length} brani, durata {formatDuration(total)}
+            {setlistSongs.length} {tr("brani, durata")} {formatDuration(total)}
           </span>
           <span className="flex items-center gap-1">
-            Aggiungi:
-            {['Set', 'Pausa', 'Bis'].map((l) => (
+            {tr("Aggiungi:")}
+            {[tr('Set'), tr('Pausa'), tr('Bis')].map((l) => (
               <button
                 key={l}
                 type="button"
@@ -321,7 +322,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
 
       {setlistSongs.length === 0 && markers.length === 0 ? (
         <div className="py-12 text-center text-xs text-slate-500 bg-[#080b12] rounded-xl border border-white/[0.06]">
-          Scaletta vuota. Aggiungi brani dal repertorio con “+ Scaletta”.
+          {tr("Scaletta vuota. Aggiungi brani dal repertorio con “+ Scaletta”.")}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -372,13 +373,13 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                     </div>
                   </button>
                   <div className="flex items-center gap-0.5 shrink-0">
-                    <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${song.title} su`}>
+                    <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} su", { title: song.title })}>
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
-                    <button type="button" disabled={idx === setlistSongs.length - 1} onClick={() => moveSong(idx, idx + 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={`Sposta ${song.title} giù`}>
+                    <button type="button" disabled={idx === setlistSongs.length - 1} onClick={() => moveSong(idx, idx + 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} giù", { title: song.title })}>
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
-                    <button type="button" onClick={() => removeSong(idx)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" title="Togli dalla scaletta" aria-label={`Togli ${song.title} dalla scaletta`}>
+                    <button type="button" onClick={() => removeSong(idx)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" title={tr("Togli dalla scaletta")} aria-label={tr("Togli {title} dalla scaletta", { title: song.title })}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>

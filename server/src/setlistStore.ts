@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -173,9 +174,9 @@ export class SetlistStore {
   /** Store a song's PDF (must really be a PDF, max 40 MB) */
   public setPdf(songId: string, data: Buffer): { ok: true; song: Song } | { ok: false; error: string } {
     const s = this.show.songs.find((x) => x.id === songId);
-    if (!s) return { ok: false, error: 'Brano non trovato' };
-    if (data.length > MAX_PDF_BYTES) return { ok: false, error: 'Il PDF supera i 40 MB.' };
-    if (data.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, error: 'Il file non è un PDF.' };
+    if (!s) return { ok: false, error: tk('Brano non trovato') };
+    if (data.length > MAX_PDF_BYTES) return { ok: false, error: tk('Il PDF supera i 40 MB.') };
+    if (data.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, error: tk('Il file non è un PDF.') };
     fs.mkdirSync(PDF_DIR, { recursive: true });
     fs.writeFileSync(pdfFile(songId), data);
     s.pdfVersion = Date.now();

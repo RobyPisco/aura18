@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { ActiveTab } from './TopBar';
 
+import { tr } from '@aura18/shared';
 export interface ViewMeta {
   id: ActiveTab;
   label: string;
@@ -32,31 +33,31 @@ export interface ViewMeta {
 
 export const ALL_VIEWS: ViewMeta[] = [
   // 1. Suono & Mixer
-  { id: 'mixer', label: 'Mixer Console', shortDesc: 'Banco fader, layer & Sends on Fader', accent: '#22d3ee', Icon: Sliders, category: 'mixer' },
-  { id: 'channel', label: 'Vista Canale', shortDesc: 'Preamp, EQ+RTA, Comp/Gate & Mandate', accent: '#38bdf8', Icon: AudioWaveform, category: 'mixer' },
-  { id: 'fx', label: 'Rack 4 FX', shortDesc: 'Riverberi, delay, modulazioni & mandate', accent: '#a855f7', Icon: Sparkles, category: 'mixer' },
-  { id: 'routing', label: 'Patchbay & USB', shortDesc: 'Ingressi, uscite & Virtual Soundcheck', accent: '#60a5fa', Icon: Cable, category: 'mixer' },
-  { id: 'recorder', label: 'Registratore 18×18', shortDesc: 'Rec 18 file WAV su disco & Virtual Soundcheck', accent: '#ef4444', Icon: Disc, category: 'mixer' },
-  { id: 'soundcheck', label: 'Soundcheck Pro', shortDesc: 'Auto-Gain, preset, anti-larsen & automix', accent: '#f59e0b', Icon: Wand2, category: 'mixer' },
-  { id: 'analyzer', label: 'RTA & Accordatore', shortDesc: 'Spettro, spettrogramma e accordatore', accent: '#14b8a6', Icon: Activity, category: 'mixer' },
+  { id: 'mixer', label: tr("Mixer Console"), shortDesc: tr("Banco fader, layer & Sends on Fader"), accent: '#22d3ee', Icon: Sliders, category: 'mixer' },
+  { id: 'channel', label: tr("Vista Canale"), shortDesc: tr("Preamp, EQ+RTA, Comp/Gate & Mandate"), accent: '#38bdf8', Icon: AudioWaveform, category: 'mixer' },
+  { id: 'fx', label: tr("Rack 4 FX"), shortDesc: tr("Riverberi, delay, modulazioni & mandate"), accent: '#a855f7', Icon: Sparkles, category: 'mixer' },
+  { id: 'routing', label: tr("Patchbay & USB"), shortDesc: tr("Ingressi, uscite & Virtual Soundcheck"), accent: '#60a5fa', Icon: Cable, category: 'mixer' },
+  { id: 'recorder', label: tr("Registratore 18×18"), shortDesc: tr("Rec 18 file WAV su disco & Virtual Soundcheck"), accent: '#ef4444', Icon: Disc, category: 'mixer' },
+  { id: 'soundcheck', label: tr("Soundcheck Pro"), shortDesc: tr("Auto-Gain, preset, anti-larsen & automix"), accent: '#f59e0b', Icon: Wand2, category: 'mixer' },
+  { id: 'analyzer', label: tr("RTA & Accordatore"), shortDesc: tr("Spettro, spettrogramma e accordatore"), accent: '#14b8a6', Icon: Activity, category: 'mixer' },
 
   // 2. Band & Monitor
-  { id: 'monitor', label: 'Mix Monitor (IEM)', shortDesc: 'Mix personale spie e in-ear Bus 1–6', accent: '#10b981', Icon: Headphones, category: 'band' },
-  { id: 'panel', label: 'Cruscotto & MIDI', shortDesc: 'Pannelli custom, MIDI Learn & Mappa MIDI', accent: '#2dd4bf', Icon: LayoutGrid, category: 'band' },
+  { id: 'monitor', label: tr("Mix Monitor (IEM)"), shortDesc: tr("Mix personale spie e in-ear Bus 1–6"), accent: '#10b981', Icon: Headphones, category: 'band' },
+  { id: 'panel', label: tr("Cruscotto & MIDI"), shortDesc: tr("Pannelli custom, MIDI Learn & Mappa MIDI"), accent: '#2dd4bf', Icon: LayoutGrid, category: 'band' },
 
   // 3. Brani & Palco
-  { id: 'stage', label: 'Scaletta, Leggio & Gobbo', shortDesc: 'Repertorio, spartiti, note penna, timer', accent: '#fbbf24', Icon: ListMusic, category: 'stage' },
+  { id: 'stage', label: tr("Scaletta, Leggio & Gobbo"), shortDesc: tr("Repertorio, spartiti, note penna, timer"), accent: '#fbbf24', Icon: ListMusic, category: 'stage' },
 
   // 4. Show, Basi & Luci
-  { id: 'sampler', label: 'Campionatore Pad', shortDesc: 'Pad 8×8, choke group & banchi brano', accent: '#f472b6', Icon: Grid, category: 'show' },
-  { id: 'lighting', label: 'Luci DMX & Palco 3D', shortDesc: 'Art-Net, auto-show musicale & scene', accent: '#facc15', Icon: Sun, category: 'show' },
+  { id: 'sampler', label: tr("Campionatore Pad"), shortDesc: tr("Pad 8×8, choke group & banchi brano"), accent: '#f472b6', Icon: Grid, category: 'show' },
+  { id: 'lighting', label: tr("Luci DMX & Palco 3D"), shortDesc: tr("Art-Net, auto-show musicale & scene"), accent: '#facc15', Icon: Sun, category: 'show' },
 ];
 
 const CATEGORIES: Array<{ key: ViewMeta['category']; title: string }> = [
-  { key: 'mixer', title: 'Suono & Mixer XR18' },
-  { key: 'band', title: 'Monitor & Controllo' },
-  { key: 'stage', title: 'Repertorio, Leggio & Gobbo' },
-  { key: 'show', title: 'Basi, Sampler & Luci 3D' },
+  { key: 'mixer', title: tr("Suono & Mixer XR18") },
+  { key: 'band', title: tr("Monitor & Controllo") },
+  { key: 'stage', title: tr("Repertorio, Leggio & Gobbo") },
+  { key: 'show', title: tr("Basi, Sampler & Luci 3D") },
 ];
 
 interface ViewLauncherModalProps {
@@ -100,10 +101,10 @@ export const ViewLauncherModal: React.FC<ViewLauncherModalProps> = ({
         <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between bg-[#0a0e17]">
           <div>
             <h2 className="text-sm font-bold text-white tracking-wide">
-              Menu delle Viste · AURA 18
+              {tr("Menu delle Viste · AURA 18")}
             </h2>
             <p className="text-[11px] text-slate-400">
-              Clicca la stellina ★ per fissare fino a 5 viste preferite nella barra superiore.
+              {tr("Clicca la stellina ★ per fissare fino a 5 viste preferite nella barra superiore.")}
             </p>
           </div>
           <button
@@ -164,7 +165,7 @@ export const ViewLauncherModal: React.FC<ViewLauncherModalProps> = ({
                             ? 'text-amber-400 hover:text-amber-300'
                             : 'text-slate-600 hover:text-slate-300'
                         }`}
-                        title={isPinned ? 'Rimuovi dai preferiti in barra' : 'Fissa nella barra superiore'}
+                        title={isPinned ? tr("Rimuovi dai preferiti in barra") : tr("Fissa nella barra superiore")}
                       >
                         <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
                       </button>
@@ -178,7 +179,7 @@ export const ViewLauncherModal: React.FC<ViewLauncherModalProps> = ({
 
         {/* Bottom System & Utility Strip (Snapshots, Band/QR, GoPro) */}
         <div className="px-5 py-3 border-t border-white/10 bg-[#0a0e17] flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-500">Finestre e utilità di sistema:</span>
+          <span className="text-[11px] text-slate-500">{tr("Finestre e utilità di sistema:")}</span>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -188,7 +189,7 @@ export const ViewLauncherModal: React.FC<ViewLauncherModalProps> = ({
               }}
               className="px-3 py-1.5 rounded-xl bg-[#141b2c] hover:bg-[#1d2740] border border-white/10 text-xs font-semibold text-cyan-300 flex items-center gap-1.5 cursor-pointer"
             >
-              <Layers className="w-3.5 h-3.5" /> Snapshots &amp; Backup JSON
+              <Layers className="w-3.5 h-3.5" /> {tr("Snapshots & Backup JSON")}
             </button>
 
             {canManageDevices && (
@@ -200,7 +201,7 @@ export const ViewLauncherModal: React.FC<ViewLauncherModalProps> = ({
                 }}
                 className="px-3 py-1.5 rounded-xl bg-[#141b2c] hover:bg-[#1d2740] border border-white/10 text-xs font-semibold text-emerald-300 flex items-center gap-1.5 cursor-pointer"
               >
-                <Users className="w-3.5 h-3.5" /> Band / QR &amp; Permessi
+                <Users className="w-3.5 h-3.5" /> {tr("Band / QR & Permessi")}
                 {pendingDevicesCount > 0 && (
                   <span className="px-1.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">
                     {pendingDevicesCount}
@@ -217,7 +218,7 @@ export const ViewLauncherModal: React.FC<ViewLauncherModalProps> = ({
               }}
               className="px-3 py-1.5 rounded-xl bg-[#141b2c] hover:bg-[#1d2740] border border-white/10 text-xs font-semibold text-red-300 flex items-center gap-1.5 cursor-pointer"
             >
-              <Video className="w-3.5 h-3.5" /> Videocamere GoPro
+              <Video className="w-3.5 h-3.5" /> {tr("Videocamere GoPro")}
             </button>
           </div>
         </div>

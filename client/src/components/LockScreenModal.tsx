@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Lock, Unlock, ShieldAlert } from 'lucide-react';
 import type { ConnectionStatus, MeterFrame, Song } from '@aura18/shared';
 
+import { tr } from '@aura18/shared';
 interface LockScreenModalProps {
   open: boolean;
   connection: ConnectionStatus;
@@ -71,9 +72,9 @@ export const LockScreenModal: React.FC<LockScreenModalProps> = ({
         </div>
 
         <div className="text-center">
-          <h2 className="text-lg font-extrabold text-white">Console Bloccata (Pausa Palco)</h2>
+          <h2 className="text-lg font-extrabold text-white">{tr("Console Bloccata (Pausa Palco)")}</h2>
           <p className="text-xs text-slate-400 mt-1">
-            L&apos;audio e le automazioni XR18 restano attivi. Inserisci il PIN per sbloccare i fader (predefinito: <span className="font-mono-num text-slate-300">1818</span>).
+            {tr("L'audio e le automazioni XR18 restano attivi. Inserisci il PIN per sbloccare i fader (predefinito:")} <span className="font-mono-num text-slate-300">1818</span>).
           </p>
         </div>
 
@@ -113,7 +114,7 @@ export const LockScreenModal: React.FC<LockScreenModalProps> = ({
         </div>
         {error && (
           <div className="text-xs text-red-400 font-bold flex items-center gap-1 -mt-3">
-            <ShieldAlert className="w-3.5 h-3.5" /> PIN errato
+            <ShieldAlert className="w-3.5 h-3.5" /> {tr("PIN errato")}
           </div>
         )}
 
@@ -136,7 +137,7 @@ export const LockScreenModal: React.FC<LockScreenModalProps> = ({
         </div>
 
         <div className="text-[10px] text-slate-500 flex items-center gap-1">
-          <Unlock className="w-3 h-3" /> Sblocco automatico appena inserisci la combinazione
+          <Unlock className="w-3 h-3" /> {tr("Sblocco automatico appena inserisci la combinazione")}
         </div>
       </div>
     </div>

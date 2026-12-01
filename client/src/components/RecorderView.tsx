@@ -3,8 +3,7 @@ import {
   type MixerState,
   type RecorderStatus,
   type RecordingSession,
-  XR18_COLORS,
-} from '@aura18/shared';
+  XR18_COLORS, tr, getLocale } from '@aura18/shared';
 import {
   Disc,
   Square,
@@ -218,7 +217,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
   const handleStartRecording = async () => {
     setRecError(null);
     if (armed.length === 0) {
-      setRecError('Seleziona almeno un canale da armare (1–18).');
+      setRecError(tr("Seleziona almeno un canale da armare (1–18)."));
       return;
     }
 
@@ -279,7 +278,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
         }
         if (!openedAny) {
           URL.revokeObjectURL(blobUrl);
-          setRecError('Seleziona almeno una coppia ingresso WDM o usa la modalità Multicanale.');
+          setRecError(tr("Seleziona almeno una coppia ingresso WDM o usa la modalità Multicanale."));
           return;
         }
       } else {
@@ -346,7 +345,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
     } catch (err) {
       stopAudioCaptureHardware();
       setRecError(
-        `Impossibile aprire l'ingresso audio USB: ${err instanceof Error ? err.message : String(err)}`,
+        tr("Impossibile aprire l'ingresso audio USB: {v0}", { v0: err instanceof Error ? err.message : String(err) }),
       );
     }
   };
@@ -359,13 +358,13 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
     if (d.sessions) onUpdateSessions(d.sessions);
     if (d.session) {
       setSelectedSessionId(d.session.id);
-      setNotice(`Registrazione salvata: ${d.session.tracks.length} file WAV pronti!`);
+      setNotice(tr("Registrazione salvata: {length} file WAV pronti!", { length: d.session.tracks.length }));
       window.setTimeout(() => setNotice(null), 3200);
     }
   };
 
   const handleStampMarker = async () => {
-    const lbl = window.prompt('Nome marker / momento (es. Assolo Chitarra, Brano 4):', 'Highlight');
+    const lbl = window.prompt(tr("Nome marker / momento (es. Assolo Chitarra, Brano 4):"), tr("Highlight"));
     if (!lbl) return;
     const r = await fetch('/api/recorder/marker', {
       method: 'POST',
@@ -382,7 +381,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
     if (d.sessions) onUpdateSessions(d.sessions);
     if (d.session) {
       setSelectedSessionId(d.session.id);
-      setNotice('Generata sessione Demo a 18 tracce WAV su disco! Premi Play nel Soundcheck Virtuale.');
+      setNotice(tr("Generata sessione Demo a 18 tracce WAV su disco! Premi Play nel Soundcheck Virtuale."));
       window.setTimeout(() => setNotice(null), 3500);
     }
   };
@@ -536,8 +535,8 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
         hex: ch.customColor || XR18_COLORS[ch.color]?.hex || '#06b6d4',
         usbReturn: Boolean(ch.preamp?.usbReturn),
       })),
-      { usbCh: 17, name: 'Main L', icon: 'speaker' as const, hex: '#ef4444', usbReturn: false },
-      { usbCh: 18, name: 'Main R', icon: 'speaker' as const, hex: '#ef4444', usbReturn: false },
+      { usbCh: 17, name: tr("Main L"), icon: 'speaker' as const, hex: '#ef4444', usbReturn: false },
+      { usbCh: 18, name: tr("Main R"), icon: 'speaker' as const, hex: '#ef4444', usbReturn: false },
     ],
     [state.channels],
   );
@@ -571,10 +570,10 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
               </div>
               <div>
                 <h2 className="text-base font-extrabold text-white">
-                  Registratore Multitraccia USB 18×18 &amp; Virtual Soundcheck
+                  {tr("Registratore Multitraccia USB 18×18 & Virtual Soundcheck")}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Registra fino a 18 file WAV mono separati pronti per Reaper/Cubase/Logic o riascolta il concerto dentro l&apos;XR18 per fare i suoni senza la band.
+                  {tr("Registra fino a 18 file WAV mono separati pronti per Reaper/Cubase/Logic o riascolta il concerto dentro l'XR18 per fare i suoni senza la band.")}
                 </p>
               </div>
             </div>
@@ -589,10 +588,10 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
                     : 'bg-[#131926] text-slate-300 border-white/10 hover:text-white'
                 }`}
-                title="Imposta tutti i 16 canali XR18 sui microfoni del palco (per suonare e registrare)"
+                title={tr("Imposta tutti i 16 canali XR18 sui microfoni del palco (per suonare e registrare)")}
               >
                 <Mic className="w-3.5 h-3.5" />
-                XR18 → Mic Palco ({16 - usbReturnCount}/16)
+                {tr("XR18 → Mic Palco (")}{16 - usbReturnCount}/16)
               </button>
               <button
                 type="button"
@@ -602,10 +601,10 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60 shadow-[0_0_15px_rgba(6,182,212,0.25)]'
                     : 'bg-[#131926] text-slate-300 border-white/10 hover:text-white'
                 }`}
-                title="Commuta tutti i 16 canali XR18 su ritorno USB per fare il Virtual Soundcheck"
+                title={tr("Commuta tutti i 16 canali XR18 su ritorno USB per fare il Virtual Soundcheck")}
               >
                 <Usb className="w-3.5 h-3.5" />
-                XR18 → Virtual Soundcheck ({usbReturnCount}/16)
+                {tr("XR18 → Virtual Soundcheck (")}{usbReturnCount}/16)
               </button>
             </div>
           </div>
@@ -614,7 +613,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 bg-[#080b12] p-3.5 rounded-xl border border-white/10 items-center">
             <div className="lg:col-span-3 flex flex-col gap-1">
               <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Nome Sessione WAV
+                {tr("Nome Sessione WAV")}
               </label>
               <input
                 type="text"
@@ -628,7 +627,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
             <div className="lg:col-span-4 flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Sorgente USB XR18
+                  {tr("Sorgente USB XR18")}
                 </label>
                 <div className="flex items-center gap-2">
                   <button
@@ -639,13 +638,13 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     }
                     className="text-[10px] text-cyan-400 hover:underline cursor-pointer"
                   >
-                    {topology === 'multichannel' ? 'Usa Coppie WDM (1-2..17-18)' : 'Usa Singola 18ch'}
+                    {topology === 'multichannel' ? tr("Usa Coppie WDM (1-2..17-18)") : tr("Usa Singola 18ch")}
                   </button>
                   <button
                     type="button"
                     onClick={refreshAudioDevices}
                     className="text-slate-400 hover:text-white cursor-pointer"
-                    title="Aggiorna elenco schede audio USB"
+                    title={tr("Aggiorna elenco schede audio USB")}
                   >
                     <RefreshCw className="w-3 h-3" />
                   </button>
@@ -660,10 +659,10 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     onChange={(e) => setSelectedInputId(e.target.value)}
                     className="flex-1 h-9 px-2.5 rounded-lg bg-[#0d121d] border border-white/15 text-xs text-slate-200 truncate"
                   >
-                    <option value="default">Ingresso USB Predefinito (X-USB / XR18)</option>
+                    <option value="default">{tr("Ingresso USB Predefinito (X-USB / XR18)")}</option>
                     {audioInputs.map((d, i) => (
                       <option key={d.deviceId || i} value={d.deviceId}>
-                        {d.label || `Ingresso USB ${i + 1}`}
+                        {d.label || tr("Ingresso USB {v0}", { v0: i + 1 })}
                       </option>
                     ))}
                   </select>
@@ -673,13 +672,13 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     onChange={(e) => setSampleRate(Number(e.target.value) as 48000 | 44100)}
                     className="w-24 h-9 px-2 rounded-lg bg-[#0d121d] border border-white/15 text-xs font-mono-num text-cyan-300"
                   >
-                    <option value={48000}>48 kHz</option>
-                    <option value={44100}>44.1 kHz</option>
+                    <option value={48000}>{tr("48 kHz")}</option>
+                    <option value={44100}>{tr("44.1 kHz")}</option>
                   </select>
                 </div>
               ) : (
                 <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5">
-                  Modalità Coppie WDM Windows attiva (mappa sotto le coppie IN 1-2 … 17-18)
+                  {tr("Modalità Coppie WDM Windows attiva (mappa sotto le coppie IN 1-2 … 17-18)")}
                 </div>
               )}
             </div>
@@ -715,7 +714,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                     onClick={handleStampMarker}
                     className="h-10 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Flag className="w-3.5 h-3.5" /> + Marker
+                    <Flag className="w-3.5 h-3.5" /> {tr("+ Marker")}
                   </button>
                   <button
                     type="button"
@@ -751,10 +750,10 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                       }
                       className="flex-1 h-7 px-2 rounded bg-[#0e1422] border border-white/10 text-[11px] text-slate-200 truncate"
                     >
-                      <option value="">-- Non connessa --</option>
+                      <option value="">{tr("-- Non connessa --")}</option>
                       {audioInputs.map((d, di) => (
                         <option key={d.deviceId || di} value={d.deviceId}>
-                          {d.label || `Input ${di + 1}`}
+                          {d.label || tr("Input {v0}", { v0: di + 1 })}
                         </option>
                       ))}
                     </select>
@@ -768,7 +767,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-300">
-                Tracce Armate ({armed.length} su 18) — i cambi brano in Scaletta creano marker automatici!
+                {tr("Tracce Armate (")}{armed.length} {tr("su 18) — i cambi brano in Scaletta creano marker automatici!")}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -777,7 +776,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                   onClick={() => setArmed(Array.from({ length: 18 }, (_, i) => i + 1))}
                   className="px-2.5 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] text-[11px] font-semibold text-slate-200 cursor-pointer disabled:opacity-40"
                 >
-                  Tutti 1–18
+                  {tr("Tutti 1–18")}
                 </button>
                 <button
                   type="button"
@@ -785,7 +784,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                   onClick={() => setArmed(Array.from({ length: 16 }, (_, i) => i + 1))}
                   className="px-2.5 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] text-[11px] font-semibold text-slate-200 cursor-pointer disabled:opacity-40"
                 >
-                  Solo Canali 1–16
+                  {tr("Solo Canali 1–16")}
                 </button>
                 <button
                   type="button"
@@ -793,7 +792,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                   onClick={() => setArmed([17, 18])}
                   className="px-2.5 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] text-[11px] font-semibold text-slate-200 cursor-pointer disabled:opacity-40"
                 >
-                  Solo Stereo 17–18
+                  {tr("Solo Stereo 17–18")}
                 </button>
               </div>
             </div>
@@ -856,21 +855,21 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
           {/* Left: Recorded Sessions List */}
           <div className="lg:col-span-4 console-panel rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-white">Archivio Registrazioni ({sessions.length})</h3>
+              <h3 className="text-sm font-bold text-white">{tr("Archivio Registrazioni (")}{sessions.length})</h3>
               <button
                 type="button"
                 onClick={handleGenerateDemoTake}
                 className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-[11px] font-bold text-cyan-200 flex items-center gap-1 cursor-pointer"
-                title="Genera subito una registrazione Demo reale a 18 file WAV su disco per provare il Soundcheck Virtuale oggi stesso!"
+                title={tr("Genera subito una registrazione Demo reale a 18 file WAV su disco per provare il Soundcheck Virtuale oggi stesso!")}
               >
                 <Sparkles className="w-3 h-3 text-cyan-300" />
-                Genera Demo 18 WAV
+                {tr("Genera Demo 18 WAV")}
               </button>
             </div>
 
             {sessions.length === 0 ? (
               <div className="py-10 px-4 text-center text-xs text-slate-500 bg-[#080b12] rounded-xl border border-white/[0.06]">
-                Nessuna registrazione su disco. Premi <strong>Genera Demo 18 WAV</strong> qui sopra per collaudare subito il player multitraccia!
+                {tr("Nessuna registrazione su disco. Premi")} <strong>{tr("Genera Demo 18 WAV")}</strong> {tr("qui sopra per collaudare subito il player multitraccia!")}
               </div>
             ) : (
               <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
@@ -894,7 +893,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-slate-400">
                         <span>
-                          {new Date(s.createdAt).toLocaleString('it-IT')} · {formatBytes(s.totalBytes)}
+                          {new Date(s.createdAt).toLocaleString(getLocale())} · {formatBytes(s.totalBytes)}
                         </span>
                         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
@@ -905,14 +904,14 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                               })
                             }
                             className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
-                            title="Apri cartella file WAV in Esplora Risorse di Windows"
+                            title={tr("Apri cartella file WAV in Esplora Risorse di Windows")}
                           >
                             <FolderOpen className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={async () => {
-                              if (!window.confirm(`Eliminare la sessione "${s.name}" e i file WAV?`)) return;
+                              if (!window.confirm(tr("Eliminare la sessione \"{name}\" e i file WAV?", { name: s.name }))) return;
                               const r = await fetch(
                                 `/api/recorder/sessions/${encodeURIComponent(s.id)}`,
                                 { method: 'DELETE' },
@@ -921,7 +920,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                               if (d.sessions) onUpdateSessions(d.sessions);
                             }}
                             className="p-1 text-slate-400 hover:text-red-400 cursor-pointer"
-                            title="Elimina sessione"
+                            title={tr("Elimina sessione")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -938,17 +937,17 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
           <div className="lg:col-span-8 console-panel rounded-2xl p-4 flex flex-col gap-4">
             {!selectedSession ? (
               <div className="flex-1 flex items-center justify-center text-xs text-slate-500 py-16">
-                Seleziona o genera una sessione a sinistra per aprire il banco Virtual Soundcheck.
+                {tr("Seleziona o genera una sessione a sinistra per aprire il banco Virtual Soundcheck.")}
               </div>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-extrabold text-white">
-                      Banco Soundcheck Virtuale · <span className="text-cyan-300">{selectedSession.name}</span>
+                      {tr("Banco Soundcheck Virtuale ·")} <span className="text-cyan-300">{selectedSession.name}</span>
                     </h3>
                     <p className="text-[11px] text-slate-400 font-mono-num truncate max-w-xl">
-                      Cartella WAV: {selectedSession.folderPath}
+                      {tr("Cartella WAV:")} {selectedSession.folderPath}
                     </p>
                   </div>
 
@@ -957,12 +956,12 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                       value={selectedOutputId}
                       onChange={(e) => setSelectedOutputId(e.target.value)}
                       className="h-8 px-2.5 rounded-lg bg-[#090d16] border border-white/15 text-xs text-slate-200 max-w-[200px] truncate"
-                      title="Uscita audio per il Soundcheck Virtuale"
+                      title={tr("Uscita audio per il Soundcheck Virtuale")}
                     >
-                      <option value="default">Uscita Audio Predefinita</option>
+                      <option value="default">{tr("Uscita Audio Predefinita")}</option>
                       {audioOutputs.map((d, i) => (
                         <option key={d.deviceId || i} value={d.deviceId}>
-                          {d.label || `Uscita ${i + 1}`}
+                          {d.label || tr("Uscita {v0}", { v0: i + 1 })}
                         </option>
                       ))}
                     </select>
@@ -975,9 +974,9 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                           ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
                           : 'bg-[#121826] text-slate-300 border-white/10'
                       }`}
-                      title="Invia ogni traccia WAV direttamente al rispettivo canale USB 1..18 dell'XR18 invece del preascolto stereo cuffie"
+                      title={tr("Invia ogni traccia WAV direttamente al rispettivo canale USB 1..18 dell'XR18 invece del preascolto stereo cuffie")}
                     >
-                      {routeUsbMultichannel ? 'Routing: USB 1–18 Diretto' : 'Routing: Ascolto Stereo PC'}
+                      {routeUsbMultichannel ? tr("Routing: USB 1–18 Diretto") : tr("Routing: Ascolto Stereo PC")}
                     </button>
                   </div>
                 </div>
@@ -990,7 +989,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                         type="button"
                         onClick={() => seekVsc(0)}
                         className="h-9 px-2.5 rounded-xl bg-[#141b2b] text-slate-200 hover:text-white cursor-pointer"
-                        title="Torna all'inizio"
+                        title={tr("Torna all'inizio")}
                       >
                         <RotateCcw className="w-4 h-4" />
                       </button>
@@ -1018,7 +1017,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                         onClick={() => setLoopA(vscTime)}
                         className="h-8 px-2.5 rounded-lg bg-[#141b2b] hover:bg-[#1d2740] border border-white/10 text-[11px] font-mono-num font-bold text-cyan-300 cursor-pointer"
                       >
-                        Inizio A {loopA !== null ? `(${formatDuration(loopA)})` : ''}
+                        {tr("Inizio A")} {loopA !== null ? `(${formatDuration(loopA)})` : ''}
                       </button>
                       <button
                         type="button"
@@ -1028,7 +1027,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                         }}
                         className="h-8 px-2.5 rounded-lg bg-[#141b2b] hover:bg-[#1d2740] border border-white/10 text-[11px] font-mono-num font-bold text-cyan-300 cursor-pointer"
                       >
-                        Fine B {loopB !== null ? `(${formatDuration(loopB)})` : ''}
+                        {tr("Fine B")} {loopB !== null ? `(${formatDuration(loopB)})` : ''}
                       </button>
                       <button
                         type="button"
@@ -1039,7 +1038,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                             : 'bg-[#141b2b] text-slate-400 border-white/10'
                         }`}
                       >
-                        <Repeat className="w-3.5 h-3.5" /> Loop
+                        <Repeat className="w-3.5 h-3.5" /> {tr("Loop")}
                       </button>
                     </div>
                   </div>
@@ -1058,7 +1057,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                   {selectedSession.markers.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        Salta al brano / marker:
+                        {tr("Salta al brano / marker:")}
                       </span>
                       {selectedSession.markers.map((mk) => (
                         <button
@@ -1090,7 +1089,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
                             href={`/api/recorder/audio/${encodeURIComponent(selectedSession.id)}/${encodeURIComponent(trk.fileName)}`}
                             download={trk.fileName}
                             className="text-cyan-400 hover:text-cyan-200"
-                            title={`Scarica ${trk.fileName}`}
+                            title={tr("Scarica {fileName}", { fileName: trk.fileName })}
                           >
                             <Download className="w-3 h-3" />
                           </a>

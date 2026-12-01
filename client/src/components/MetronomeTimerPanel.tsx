@@ -3,6 +3,7 @@ import { Clock, Hand, Pencil, Play, Plus, RotateCcw, SkipForward, Square, Timer,
 import type { Song } from '@aura18/shared';
 import { MetronomeEngine } from '../lib/metronomeEngine';
 
+import { tr, getLocale } from '@aura18/shared';
 interface MetronomeTimerPanelProps {
   activeSong: Song | null;
   nextSong: Song | null;
@@ -27,9 +28,9 @@ interface ShowTimerState {
 
 const TIMER_KEY = 'aura18.showTimer.v1';
 const DEFAULT_SLOTS: Slot[] = [
-  { id: 's1', label: 'Set 1', minutes: 45 },
-  { id: 'p1', label: 'Pausa', minutes: 15 },
-  { id: 's2', label: 'Set 2', minutes: 45 },
+  { id: 's1', label: tr("Set 1"), minutes: 45 },
+  { id: 'p1', label: tr("Pausa"), minutes: 15 },
+  { id: 's2', label: tr("Set 2"), minutes: 45 },
 ];
 const freshTimer = (slots: Slot[] = DEFAULT_SLOTS): ShowTimerState => ({
   slots,
@@ -175,7 +176,7 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
       <div className="console-panel rounded-2xl p-5 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold text-white">Metronomo</h3>
+            <h3 className="text-base font-bold text-white">{tr("Metronomo")}</h3>
             {activeSong && (
               <div className="text-xs text-cyan-300 mt-0.5">
                 {activeSong.title} ({activeSong.timeSig})
@@ -189,7 +190,7 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
             className={`${btn} ${audioOn ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40' : 'bg-[#121724] text-slate-400 border-white/10'}`}
           >
             {audioOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            {audioOn ? 'Click acceso' : 'Solo luce'}
+            {audioOn ? tr("Click acceso") : tr("Solo luce")}
           </button>
         </div>
 
@@ -215,7 +216,7 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
 
         <div className="flex flex-wrap items-center justify-between gap-3 bg-[#080b12] p-3.5 rounded-xl border border-white/10">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setBpm((b) => Math.max(30, b - 1))} aria-label="Un BPM in meno" className="w-11 h-11 rounded-xl bg-[#151c2c] hover:bg-[#1e2940] text-white text-lg font-bold cursor-pointer">
+            <button type="button" onClick={() => setBpm((b) => Math.max(30, b - 1))} aria-label={tr("Un BPM in meno")} className="w-11 h-11 rounded-xl bg-[#151c2c] hover:bg-[#1e2940] text-white text-lg font-bold cursor-pointer">
               −
             </button>
             <label className="text-center px-1">
@@ -230,16 +231,16 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
               />
               <div className="text-[11px] text-slate-400 mt-1">BPM</div>
             </label>
-            <button type="button" onClick={() => setBpm((b) => Math.min(300, b + 1))} aria-label="Un BPM in più" className="w-11 h-11 rounded-xl bg-[#151c2c] hover:bg-[#1e2940] text-white text-lg font-bold cursor-pointer">
+            <button type="button" onClick={() => setBpm((b) => Math.min(300, b + 1))} aria-label={tr("Un BPM in più")} className="w-11 h-11 rounded-xl bg-[#151c2c] hover:bg-[#1e2940] text-white text-lg font-bold cursor-pointer">
               +
             </button>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={handleTap} className={`${btn} bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/50 text-amber-200 active:scale-95`}>
-              <Hand className="w-4 h-4" /> Tap
+              <Hand className="w-4 h-4" /> {tr("Tap")}
             </button>
-            <button type="button" onClick={countIn} disabled={running} className={`${btn} bg-[#151c2c] border-white/10 text-slate-200 disabled:opacity-40`} title="Suona una battuta e si ferma">
-              Conta 1 battuta
+            <button type="button" onClick={countIn} disabled={running} className={`${btn} bg-[#151c2c] border-white/10 text-slate-200 disabled:opacity-40`} title={tr("Suona una battuta e si ferma")}>
+              {tr("Conta 1 battuta")}
             </button>
             <button
               type="button"
@@ -247,14 +248,14 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
               className={`${btn} px-5 ${running ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white' : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400 text-white'}`}
             >
               {running ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {running ? 'Ferma' : 'Avvia'}
+              {running ? tr("Ferma") : tr("Avvia")}
             </button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">Battiti per battuta</span>
+            <span className="text-slate-400">{tr("Battiti per battuta")}</span>
             {[2, 3, 4, 5, 6, 7].map((n) => (
               <button
                 key={n}
@@ -271,18 +272,18 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
           </div>
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-2 text-slate-400">
-              Volume
+              {tr("Volume")}
               <input type="range" min={0.05} max={1} step={0.05} value={volume} onChange={(e) => setVolume(parseFloat(e.target.value))} className="w-20 accent-cyan-400" />
             </label>
             {activeSong && bpm !== activeSong.bpm && (
               <button type="button" onClick={() => onSaveSongBpm(bpm)} className="h-8 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold cursor-pointer">
-                Salva {bpm} BPM nel brano
+                {tr("Salva")} {bpm} {tr("BPM nel brano")}
               </button>
             )}
           </div>
         </div>
         <p className="text-[11px] text-slate-500 leading-snug">
-          Il click esce dall’altoparlante o dalle cuffie di questo dispositivo, non dal mixer.
+          {tr("Il click esce dall’altoparlante o dalle cuffie di questo dispositivo, non dal mixer.")}
         </p>
       </div>
 
@@ -290,11 +291,11 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
       <div className="console-panel rounded-2xl p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Timer className="w-4 h-4 text-emerald-400" /> Programma della serata
+            <Timer className="w-4 h-4 text-emerald-400" /> {tr("Programma della serata")}
           </h3>
           <div className="flex items-center gap-1.5 text-xs font-mono-num text-slate-400">
             <Clock className="w-3.5 h-3.5" />
-            {new Date(now).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+            {new Date(now).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}
           </div>
         </div>
 
@@ -306,7 +307,7 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
                   value={s.label}
                   maxLength={30}
                   onChange={(e) => setEditingSlots(editingSlots.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                  aria-label={`Nome del blocco ${i + 1}`}
+                  aria-label={tr("Nome del blocco {v0}", { v0: i + 1 })}
                   className="flex-1 h-10 px-3 rounded-lg bg-[#070a10] border border-white/15 text-sm text-white"
                 />
                 <input
@@ -315,7 +316,7 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
                   max={300}
                   value={s.minutes}
                   onChange={(e) => setEditingSlots(editingSlots.map((x, j) => (j === i ? { ...x, minutes: Math.max(1, Math.min(300, Number(e.target.value) || 1)) } : x)))}
-                  aria-label={`Minuti del blocco ${i + 1}`}
+                  aria-label={tr("Minuti del blocco {v0}", { v0: i + 1 })}
                   className="w-20 h-10 px-2 rounded-lg bg-[#070a10] border border-white/15 font-mono-num text-sm text-white text-center"
                 />
                 <span className="text-xs text-slate-400">min</span>
@@ -323,7 +324,7 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
                   type="button"
                   disabled={editingSlots.length === 1}
                   onClick={() => setEditingSlots(editingSlots.filter((_, j) => j !== i))}
-                  aria-label={`Elimina ${s.label}`}
+                  aria-label={tr("Elimina {label}", { label: s.label })}
                   className="p-2 text-slate-400 hover:text-red-400 disabled:opacity-25 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -333,35 +334,35 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setEditingSlots([...editingSlots, { id: `b-${Date.now().toString(36)}`, label: 'Pausa', minutes: 15 }])}
+                onClick={() => setEditingSlots([...editingSlots, { id: `b-${Date.now().toString(36)}`, label: tr("Pausa"), minutes: 15 }])}
                 className={`${btn} bg-[#151c2c] border-white/10 text-slate-200`}
               >
-                <Plus className="w-4 h-4" /> Aggiungi blocco
+                <Plus className="w-4 h-4" /> {tr("Aggiungi blocco")}
               </button>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setEditingSlots(null)} className={`${btn} border-transparent text-slate-400`}>
-                  Annulla
+                  {tr("Annulla")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    const slots = editingSlots.map((s) => ({ ...s, label: s.label.trim() || 'Blocco' }));
+                    const slots = editingSlots.map((s) => ({ ...s, label: s.label.trim() || tr("Blocco") }));
                     setTimer(freshTimer(slots));
                     setEditingSlots(null);
                   }}
                   className={`${btn} bg-cyan-600 hover:bg-cyan-500 border-cyan-400 text-white`}
                 >
-                  Salva programma
+                  {tr("Salva programma")}
                 </button>
               </div>
             </div>
-            <p className="text-[11px] text-slate-500">Salvare il programma lo fa ripartire dal primo blocco.</p>
+            <p className="text-[11px] text-slate-500">{tr("Salvare il programma lo fa ripartire dal primo blocco.")}</p>
           </div>
         ) : (
           <>
             <div className="bg-[#06090f] rounded-2xl border border-white/10 py-6 px-4 text-center flex flex-col items-center gap-1">
               <div className="text-sm font-semibold text-slate-300">
-                {slot?.label ?? 'Programma finito'}
+                {slot?.label ?? tr("Programma finito")}
                 <span className="text-slate-500 font-normal">
                   {' '}
                   ({timer.idx + 1} di {timer.slots.length})
@@ -373,46 +374,46 @@ export const MetronomeTimerPanel: React.FC<MetronomeTimerPanelProps> = ({ active
               </div>
               <div className="text-xs text-slate-400">
                 {over ? (
-                  <span className="text-red-300">Oltre il tempo previsto</span>
+                  <span className="text-red-300">{tr("Oltre il tempo previsto")}</span>
                 ) : nextSlot ? (
                   <>
-                    Poi: <strong className="text-cyan-300">{nextSlot.label}</strong> ({nextSlot.minutes} min)
+                    {tr("Poi:")} <strong className="text-cyan-300">{nextSlot.label}</strong> ({nextSlot.minutes} {tr("min)")}
                   </>
                 ) : (
-                  'Ultimo blocco'
+                  tr("Ultimo blocco")
                 )}
                 {timerRunning && (
                   <>
-                    {' · '}fine prevista alle {finishAt.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                    {' · '}{tr("fine prevista alle")} {finishAt.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}
                   </>
                 )}
               </div>
               {activeSong && (
                 <div className="text-xs text-slate-500 mt-1">
-                  In corso: <span className="text-slate-300">{activeSong.title}</span>
-                  {nextSong ? <> · prossimo brano: <span className="text-slate-300">{nextSong.title}</span></> : null}
+                  {tr("In corso:")} <span className="text-slate-300">{activeSong.title}</span>
+                  {nextSong ? <> {tr("· prossimo brano:")} <span className="text-slate-300">{nextSong.title}</span></> : null}
                 </div>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex gap-2">
-                <button type="button" onClick={restart} className={`${btn} bg-[#151c2c] border-white/10 text-slate-300`} title="Torna al primo blocco">
-                  <RotateCcw className="w-4 h-4" /> Da capo
+                <button type="button" onClick={restart} className={`${btn} bg-[#151c2c] border-white/10 text-slate-300`} title={tr("Torna al primo blocco")}>
+                  <RotateCcw className="w-4 h-4" /> {tr("Da capo")}
                 </button>
                 <button type="button" onClick={() => setEditingSlots(timer.slots.map((s) => ({ ...s })))} className={`${btn} bg-[#151c2c] border-white/10 text-slate-300`}>
-                  <Pencil className="w-4 h-4" /> Modifica
+                  <Pencil className="w-4 h-4" /> {tr("Modifica")}
                 </button>
               </div>
               <div className="flex gap-2">
                 <button type="button" onClick={goNext} disabled={!nextSlot} className={`${btn} bg-[#151c2c] border-white/10 text-slate-200 disabled:opacity-40`}>
-                  <SkipForward className="w-4 h-4" /> Prossimo
+                  <SkipForward className="w-4 h-4" /> {tr("Prossimo")}
                 </button>
                 <button
                   type="button"
                   onClick={startPause}
                   className={`${btn} px-4 ${timerRunning ? 'bg-amber-500 border-amber-300 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400 text-white'}`}
                 >
-                  {timerRunning ? 'Pausa' : 'Avvia'}
+                  {timerRunning ? tr("Pausa") : tr("Avvia")}
                 </button>
               </div>
             </div>

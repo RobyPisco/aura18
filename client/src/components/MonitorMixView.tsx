@@ -16,8 +16,7 @@ import {
   getMonitorBusRules,
   groupLevel,
   moveGroup,
-  stripDisplayName,
-} from '@aura18/shared';
+  stripDisplayName, tr } from '@aura18/shared';
 import { BookOpen, Layers, Lock, Maximize2, Minimize2, Minus, SlidersHorizontal, Star } from 'lucide-react';
 import { ChannelIcon } from './ChannelIcon';
 import { MonitorFader } from './monitor/MonitorFader';
@@ -258,8 +257,8 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
       onChangeParam(s.id, `sends.${busIdx}.level`, dbToFader(db - ME_STEP_DB), `${s.name} ${label}`);
     }
   };
-  const moreMe = () => (me.length ? lowerSends('others', 'più me') : setSettingsOpen(true));
-  const lessMe = () => lowerSends('mine', 'meno me');
+  const moreMe = () => (me.length ? lowerSends('others', tr('più me')) : setSettingsOpen(true));
+  const lessMe = () => lowerSends('mine', tr('meno me'));
 
   // Personal groups that still have at least one visible-able member on this bus
   const groups = (layout.groups ?? [])
@@ -281,7 +280,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
     const base = groupDragBase.current.get(g.id) ?? live;
     const next = moveGroup(base, target);
     g.sources.forEach((s, i) => {
-      if (next[i] !== live[i]) onChangeParam(s.id, `sends.${busIdx}.level`, next[i], `${g.name} (gruppo)`);
+      if (next[i] !== live[i]) onChangeParam(s.id, `sends.${busIdx}.level`, next[i], tr("{name} (gruppo)", { name: g.name }));
     });
   };
 
@@ -317,13 +316,13 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
         <select
           value={busIdx}
           onChange={(e) => setBusIdx(Number(e.target.value))}
-          aria-label="Mix da controllare"
+          aria-label={tr("Mix da controllare")}
           className="max-w-full bg-transparent text-[19px] font-semibold leading-tight truncate cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded"
           style={{ color: C.text }}
         >
           {busChoices.map((i) => (
             <option key={i} value={i} style={{ background: C.surface }}>
-              {state.buses[i]?.name?.trim() || `Bus ${i + 1}`}
+              {state.buses[i]?.name?.trim() || tr("Bus {v0}", { v0: i + 1 })}
             </option>
           ))}
         </select>
@@ -331,8 +330,8 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
         <h1 className="text-[19px] font-semibold leading-tight truncate">{mixName}</h1>
       )}
       <p className="text-[13px] truncate" style={{ color: C.muted }}>
-        Bus {busIdx + 1}
-        {activeBus.stereoLink ? ', in-ear stereo' : ''}
+        {tr("Bus")} {busIdx + 1}
+        {activeBus.stereoLink ? tr(", in-ear stereo") : ''}
         {deviceName && !short ? `, ${deviceName}` : ''}
       </p>
     </>
@@ -344,12 +343,12 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
         <button
           type="button"
           onClick={onOpenStage}
-          aria-label="Testi e accordi"
+          aria-label={tr("Testi e accordi")}
           className={short ? iconBtn : 'h-11 shrink-0 px-3 rounded-xl flex items-center gap-1.5 text-[14px] font-medium cursor-pointer hover:bg-white/5'}
           style={{ background: C.raised }}
         >
           <BookOpen className="w-5 h-5" />
-          {!short && 'Testi'}
+          {!short && tr("Testi")}
         </button>
       )}
       {isEngineer && onSaveTemplate && !short && (
@@ -359,7 +358,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
           className="h-11 shrink-0 px-3 rounded-xl flex items-center gap-1.5 text-[14px] font-medium cursor-pointer hover:bg-white/5"
           style={{ background: C.raised }}
         >
-          Modelli in-ear
+          {tr("Modelli in-ear")}
           {busTemplate && (
             <span className="text-[12px] font-normal truncate max-w-[110px]" style={{ color: C.muted }}>
               ({busTemplate.name})
@@ -370,7 +369,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
       <button
         type="button"
         onClick={() => setSettingsOpen(true)}
-        aria-label="Impostazioni del mix"
+        aria-label={tr("Impostazioni del mix")}
         className={iconBtn}
         style={{ background: C.raised }}
       >
@@ -379,7 +378,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
       <button
         type="button"
         onClick={toggleFullscreen}
-        aria-label={isFullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
+        aria-label={isFullscreen ? tr("Esci da schermo intero") : tr("Schermo intero")}
         className={iconBtn}
         style={{ background: C.raised }}
       >
@@ -397,7 +396,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
           onChange={(v) => onChangeParam(activeBus.id, 'fader', v, `${mixName} volume`)}
           meter={meters?.bus?.[busIdx] ?? 0}
           color="#d8dbe0"
-          label={`Volume di ${mixName}`}
+          label={tr("Volume di {mixName}", { mixName })}
           inactive={!activeBus.on}
           locked={masterLocked}
           size={short ? 44 : 48}
@@ -409,7 +408,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
         onClick={() => onChangeParam(activeBus.id, 'on', !activeBus.on, `${mixName} mute`)}
         disabled={masterLocked}
         aria-pressed={!activeBus.on}
-        aria-label={`Mute di tutto il mix ${mixName}`}
+        aria-label={tr("Mute di tutto il mix {mixName}", { mixName })}
         className={`${short ? 'h-11' : 'h-12'} shrink-0 px-3.5 rounded-xl text-[15px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`}
         style={!activeBus.on ? { background: C.mute, color: '#fff' } : { background: C.raised, color: C.text }}
       >
@@ -423,24 +422,24 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
       <button
         type="button"
         onClick={moreMe}
-        aria-label={me.length ? `Più me: abbassa gli altri canali di ${ME_STEP_DB} dB` : 'Scegli i tuoi canali'}
-        title={me.length ? `Abbassa di ${ME_STEP_DB} dB tutti gli altri canali del tuo mix` : undefined}
+        aria-label={me.length ? tr("Più me: abbassa gli altri canali di {ME_STEP_DB} dB", { ME_STEP_DB }) : tr("Scegli i tuoi canali")}
+        title={me.length ? tr("Abbassa di {ME_STEP_DB} dB tutti gli altri canali del tuo mix", { ME_STEP_DB }) : undefined}
         className="h-11 shrink-0 pl-3 pr-4 rounded-xl flex items-center gap-2 text-[15px] font-semibold cursor-pointer active:scale-[0.98] transition-transform"
         style={{ background: me.length ? '#2b2a22' : C.raised, color: me.length ? C.solo : C.text }}
       >
         <Star className="w-4.5 h-4.5" fill={me.length ? 'currentColor' : 'none'} />
-        {me.length ? 'Più me' : short ? 'I tuoi canali' : 'Scegli i tuoi canali'}
+        {me.length ? tr("Più me") : short ? tr("I tuoi canali") : tr("Scegli i tuoi canali")}
       </button>
       {me.length > 0 && (
         <button
           type="button"
           onClick={lessMe}
-          title={`Abbassa di ${ME_STEP_DB} dB i tuoi canali`}
+          title={tr("Abbassa di {ME_STEP_DB} dB i tuoi canali", { ME_STEP_DB })}
           className="h-11 shrink-0 px-3.5 rounded-xl flex items-center gap-1.5 text-[15px] font-semibold cursor-pointer hover:bg-white/5 active:scale-[0.98] transition-transform"
           style={{ background: C.raised, color: C.text }}
         >
           <Minus className="w-4.5 h-4.5" aria-hidden />
-          Meno me
+          {tr("Meno me")}
         </button>
       )}
     </>
@@ -478,7 +477,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
                   {meControls}
                   {me.length > 0 && (
                     <span className="text-[13px] truncate" style={{ color: C.muted }}>
-                      Più me abbassa gli altri di {ME_STEP_DB} dB
+                      {tr("Più me abbassa gli altri di")} {ME_STEP_DB} dB
                     </span>
                   )}
                 </div>
@@ -495,15 +494,15 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
           className="shrink-0 h-11 px-3 flex items-center justify-between text-[15px] font-semibold cursor-pointer"
           style={{ background: C.solo, color: '#1a1408' }}
         >
-          <span className="truncate">Ascolti solo {soloName}</span>
-          <span className="shrink-0 underline underline-offset-2">Torna al mix</span>
+          <span className="truncate">{tr("Ascolti solo")} {soloName}</span>
+          <span className="shrink-0 underline underline-offset-2">{tr("Torna al mix")}</span>
         </button>
       )}
 
       {visibleSources.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
           <p className="text-[15px]" style={{ color: C.muted }}>
-            Tutti i canali sono nascosti.
+            {tr("Tutti i canali sono nascosti.")}
           </p>
           <button
             type="button"
@@ -511,7 +510,7 @@ export const MonitorMixView: React.FC<MonitorMixViewProps> = ({
             className="h-11 px-4 rounded-xl text-[15px] font-semibold cursor-pointer"
             style={{ background: C.raised }}
           >
-            Scegli i canali da vedere
+            {tr("Scegli i canali da vedere")}
           </button>
         </div>
       ) : rows ? (
@@ -657,8 +656,8 @@ const NameLabel: React.FC<{
 }) => {
   const icons = (
     <>
-      {locked && <Lock className="w-3.5 h-3.5 shrink-0" style={{ color: C.muted }} aria-label="Regolato dal fonico" />}
-      {mine && <Star className="w-3.5 h-3.5 shrink-0" style={{ color: C.solo }} fill="currentColor" aria-label="Tuo canale" />}
+      {locked && <Lock className="w-3.5 h-3.5 shrink-0" style={{ color: C.muted }} aria-label={tr("Regolato dal fonico")} />}
+      {mine && <Star className="w-3.5 h-3.5 shrink-0" style={{ color: C.solo }} fill="currentColor" aria-label={tr("Tuo canale")} />}
       {src.icon && src.icon !== 'none' && (
         <span style={{ color }} className="shrink-0">
           <ChannelIcon icon={src.icon} className="w-4 h-4" />
@@ -706,10 +705,10 @@ const ChannelRow: React.FC<ChannelProps> = (props) => {
           <MonitorFader
             orientation="horizontal"
             value={send.level}
-            onChange={(v) => onChangeParam(src.id, `sends.${busIdx}.level`, v, `${src.name} nel mix`)}
+            onChange={(v) => onChangeParam(src.id, `sends.${busIdx}.level`, v, tr("{name} nel mix", { name: src.name }))}
             meter={meter}
             color={color}
-            label={`${stripDisplayName(src)} nel tuo mix`}
+            label={tr("{v0} nel tuo mix", { v0: stripDisplayName(src) })}
         locked={props.locked}
             inactive={silenced}
             size={44}
@@ -728,7 +727,7 @@ const ChannelRow: React.FC<ChannelProps> = (props) => {
               value={send.pan}
               onChange={(v) => onChangeParam(src.id, `sends.${busIdx}.pan`, v, `${src.name} pan`)}
               color={color}
-              label={`Pan di ${stripDisplayName(src)}`}
+              label={tr("Pan di {v0}", { v0: stripDisplayName(src) })}
         locked={props.locked}
               detent={0.5}
               bipolar
@@ -764,10 +763,10 @@ const ChannelStrip: React.FC<ChannelProps> = (props) => {
         <MonitorFader
           orientation="vertical"
           value={send.level}
-          onChange={(v) => onChangeParam(src.id, `sends.${busIdx}.level`, v, `${src.name} nel mix`)}
+          onChange={(v) => onChangeParam(src.id, `sends.${busIdx}.level`, v, tr("{name} nel mix", { name: src.name }))}
           meter={meter}
           color={color}
-          label={`${stripDisplayName(src)} nel tuo mix`}
+          label={tr("{v0} nel tuo mix", { v0: stripDisplayName(src) })}
         locked={props.locked}
           inactive={silenced}
           size={46}
@@ -780,7 +779,7 @@ const ChannelStrip: React.FC<ChannelProps> = (props) => {
             value={send.pan}
             onChange={(v) => onChangeParam(src.id, `sends.${busIdx}.pan`, v, `${src.name} pan`)}
             color={color}
-            label={`Pan di ${stripDisplayName(src)}`}
+            label={tr("Pan di {v0}", { v0: stripDisplayName(src) })}
         locked={props.locked}
             detent={0.5}
             bipolar
@@ -833,7 +832,7 @@ const GroupMuteButton: React.FC<{ name: string; muted: boolean; onToggle: () => 
     type="button"
     onClick={onToggle}
     aria-pressed={muted}
-    aria-label={`Mute del gruppo ${name}`}
+    aria-label={tr("Mute del gruppo {name}", { name })}
     className={`h-11 min-w-[54px] px-2 rounded-xl text-[14px] font-semibold cursor-pointer ${className}`}
     style={muted ? { background: C.mute, color: '#fff' } : { background: C.raised, color: '#b4b8c0' }}
   >
@@ -868,7 +867,7 @@ const GroupRow: React.FC<GroupViewProps> = ({ name, memberNames, level, meter, m
           onGestureEnd={onGestureEnd}
           meter={meter}
           color={GROUP_COLOR}
-          label={`Gruppo ${name}: ${memberNames}`}
+          label={tr("Gruppo {name}: {memberNames}", { name, memberNames })}
           inactive={muted}
           size={44}
         />
@@ -897,7 +896,7 @@ const GroupStrip: React.FC<GroupViewProps> = ({ name, memberNames, level, meter,
         onGestureEnd={onGestureEnd}
         meter={meter}
         color={GROUP_COLOR}
-        label={`Gruppo ${name}: ${memberNames}`}
+        label={tr("Gruppo {name}: {memberNames}", { name, memberNames })}
         inactive={muted}
         size={46}
       />

@@ -15,8 +15,7 @@ import {
   formatDb,
   gainNormToDb,
   hpfNormToHz,
-  stripDisplayName,
-} from '@aura18/shared';
+  stripDisplayName, tr } from '@aura18/shared';
 import { ChannelStripCard } from './ChannelStripCard';
 import { EqCanvas } from './EqCanvas';
 import { Geq31Canvas } from './Geq31Canvas';
@@ -184,7 +183,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
   const togglePhantom = () => {
     if (!strip.preamp) return;
     if (!strip.preamp.phantom48v) {
-      const ok = window.confirm(`Attivare alimentazione Phantom +48V su ${strip.name}?`);
+      const ok = window.confirm(tr("Attivare alimentazione Phantom +48V su {name}?", { name: strip.name }));
       if (!ok) return;
     }
     set('preamp.phantom48v', !strip.preamp.phantom48v, `${strip.name} 48V`);
@@ -236,10 +235,10 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
             </select>
             {(
               [
-                ['general', 'Generico & Preamp'],
-                ['eq', 'EQ + RTA Live'],
-                ['dyn', 'Compressore & Gate'],
-                ['sends', 'Mandate Bus & FX'],
+                ['general', tr("Generico & Preamp")],
+                ['eq', tr("EQ + RTA Live")],
+                ['dyn', tr("Compressore & Gate")],
+                ['sends', tr("Mandate Bus & FX")],
               ] as Array<[DetailTab, string]>
             ).map(([id, label]) => (
               <button
@@ -271,19 +270,19 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                   const srcIdx = Number(e.target.value);
                   if (!isNaN(srcIdx)) {
                     onCloneBusMix(srcIdx, strip.index - 1);
-                    setToast(`Mix spia clonato da ${state.buses[srcIdx]?.name}`);
+                    setToast(tr("Mix spia clonato da {v0}", { v0: state.buses[srcIdx]?.name }));
                     window.setTimeout(() => setToast(null), 2200);
                   }
                 }}
                 className="h-7 px-2 rounded-lg bg-[#121724] border border-emerald-400/35 text-[11px] font-bold text-emerald-300 cursor-pointer"
               >
                 <option value="" disabled>
-                  Clona Spia da…
+                  {tr("Clona Spia da…")}
                 </option>
                 {state.buses.map((b, bi) =>
                   bi === strip.index - 1 ? null : (
                     <option key={b.id} value={bi}>
-                      Bus {bi + 1}: {b.name}
+                      {tr("Bus")} {bi + 1}: {b.name}
                     </option>
                   ),
                 )}
@@ -295,14 +294,14 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
               type="button"
               onClick={() => {
                 onCopyStrip({ id: strip.id, name: strip.name });
-                setToast(`Copiato "${strip.name}"`);
+                setToast(tr("Copiato \"{name}\"", { name: strip.name }));
                 window.setTimeout(() => setToast(null), 1800);
               }}
               className="px-2.5 py-1 rounded-lg bg-[#121724] hover:bg-[#1a2235] border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
-              title="Copia parametri di questo canale negli appunti"
+              title={tr("Copia parametri di questo canale negli appunti")}
             >
               <Copy className="w-3.5 h-3.5 text-cyan-400" />
-              Copia
+              {tr("Copia")}
             </button>
 
             <button
@@ -310,10 +309,10 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
               disabled={!clipboardStrip || clipboardStrip.id === strip.id}
               onClick={() => setPasteMenuOpen((v) => !v)}
               className="px-2.5 py-1 rounded-lg bg-[#121724] hover:bg-[#1a2235] disabled:opacity-35 border border-cyan-400/35 text-xs font-bold text-cyan-200 flex items-center gap-1 cursor-pointer"
-              title={clipboardStrip ? `Incolla da ${clipboardStrip.name}` : 'Copia prima un canale'}
+              title={clipboardStrip ? tr("Incolla da {name}", { name: clipboardStrip.name }) : tr("Copia prima un canale")}
             >
               <ClipboardPaste className="w-3.5 h-3.5 text-cyan-300" />
-              Incolla
+              {tr("Incolla")}
             </button>
 
             {pasteMenuOpen && clipboardStrip && (
@@ -321,16 +320,16 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                 <div className="fixed inset-0 z-40" onClick={() => setPasteMenuOpen(false)} />
                 <div className="absolute right-0 top-9 z-50 w-64 rounded-2xl bg-[#111728] border border-white/15 shadow-2xl p-3 flex flex-col gap-2">
                   <div className="text-xs font-bold text-white">
-                    Incolla da <span className="text-cyan-300">{clipboardStrip.name}</span> →{' '}
+                    {tr("Incolla da")} <span className="text-cyan-300">{clipboardStrip.name}</span> →{' '}
                     <span className="text-amber-300">{strip.name}</span>
                   </div>
                   {(
                     [
                       ['eq', 'EQ / GEQ'],
-                      ['dyn', 'Compressore'],
-                      ['gate', 'Noise Gate'],
-                      ['sends', 'Mandate Bus & FX'],
-                      ['preamp', 'Preamp & Low-Cut'],
+                      ['dyn', tr("Compressore")],
+                      ['gate', tr("Noise Gate")],
+                      ['sends', tr("Mandate Bus & FX")],
+                      ['preamp', tr("Preamp & Low-Cut")],
                     ] as Array<[keyof CopyStripScope, string]>
                   ).map(([k, lbl]) => (
                     <button
@@ -352,12 +351,12 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                     onClick={() => {
                       onPasteStrip(clipboardStrip.id, strip.id, copyScope);
                       setPasteMenuOpen(false);
-                      setToast(`Incollato da ${clipboardStrip.name}!`);
+                      setToast(tr("Incollato da {name}!", { name: clipboardStrip.name }));
                       window.setTimeout(() => setToast(null), 2000);
                     }}
                     className="mt-1 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer"
                   >
-                    Conferma Incolla
+                    {tr("Conferma Incolla")}
                   </button>
                 </div>
               </>
@@ -372,10 +371,10 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                   ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
                   : 'bg-[#121724] text-slate-300 border-white/10 hover:text-white'
               }`}
-              title="Ascolta il canale in cuffia nel browser (via USB XR18)"
+              title={tr("Ascolta il canale in cuffia nel browser (via USB XR18)")}
             >
               <Headphones className="w-3.5 h-3.5" />
-              Ascolta
+              {tr("Ascolta")}
             </button>
             {listening && (
               <div className="hidden md:flex items-center gap-1.5 bg-[#070a10] px-2 py-0.5 rounded-lg border border-white/10 text-[10px]">
@@ -384,7 +383,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                   onClick={() => setListenProcessed((p) => !p)}
                   className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold cursor-pointer"
                 >
-                  {listenProcessed ? 'Elaborato' : 'Grezzo'}
+                  {listenProcessed ? tr("Elaborato") : tr("Grezzo")}
                 </button>
                 <input
                   type="range"
@@ -410,40 +409,40 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
               {/* Identity & Color */}
               <div className="console-panel rounded-xl p-4 flex flex-col gap-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Identità &amp; Scribble Strip
+                  {tr("Identità & Scribble Strip")}
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Nome Canale</label>
+                    <label className="text-[11px] text-slate-400 block mb-1">{tr("Nome Canale")}</label>
                     <input
                       type="text"
                       maxLength={12}
                       value={strip.name}
-                      onChange={(e) => set('name', e.target.value, 'Rinomina canale')}
+                      onChange={(e) => set('name', e.target.value, tr("Rinomina canale"))}
                       className="w-full h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-sm font-semibold text-white"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Ruolo / Strumento</label>
+                    <label className="text-[11px] text-slate-400 block mb-1">{tr("Ruolo / Strumento")}</label>
                     <input
                       type="text"
                       value={strip.role ?? ''}
-                      onChange={(e) => set('role', e.target.value, 'Ruolo strumento')}
-                      placeholder="es. Lead Vocal, Kick..."
+                      onChange={(e) => set('role', e.target.value, tr("Ruolo strumento"))}
+                      placeholder={tr("es. Lead Vocal, Kick...")}
                       className="w-full h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-sm text-slate-200"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1.5">Colore XR18 (hardware)</label>
+                  <label className="text-[11px] text-slate-400 block mb-1.5">{tr("Colore XR18 (hardware)")}</label>
                   <div className="flex flex-wrap gap-1.5">
                     {([0, 1, 2, 3, 4, 5, 6, 7] as Xr18ColorIndex[]).map((idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => {
-                          set('color', idx, 'Colore XR18');
-                          set('customColor', undefined, 'Reset colore custom');
+                          set('color', idx, tr("Colore XR18"));
+                          set('customColor', undefined, tr("Reset colore custom"));
                         }}
                         className={`w-7 h-7 rounded-lg border-2 cursor-pointer transition-transform ${
                           !strip.customColor && strip.color % 8 === idx
@@ -459,14 +458,14 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[11px] text-slate-400">Colore Personalizzato (AURA 18)</label>
+                    <label className="text-[11px] text-slate-400">{tr("Colore Personalizzato (AURA 18)")}</label>
                     {strip.customColor && (
                       <button
                         type="button"
-                        onClick={() => set('customColor', undefined, 'Reset colore')}
+                        onClick={() => set('customColor', undefined, tr("Reset colore"))}
                         className="text-[10px] text-cyan-400 hover:underline cursor-pointer"
                       >
-                        Ripristina XR18
+                        {tr("Ripristina XR18")}
                       </button>
                     )}
                   </div>
@@ -475,7 +474,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                       <button
                         key={hex}
                         type="button"
-                        onClick={() => set('customColor', hex, 'Colore personalizzato')}
+                        onClick={() => set('customColor', hex, tr("Colore personalizzato"))}
                         className={`w-6 h-6 rounded-md border-2 cursor-pointer transition-transform ${
                           strip.customColor === hex
                             ? 'border-white scale-110'
@@ -487,22 +486,22 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                     ))}
                     <label
                       className="h-6 px-2 rounded-md bg-[#070a10] border border-white/15 flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer hover:border-cyan-400"
-                      title="Scegli qualsiasi colore"
+                      title={tr("Scegli qualsiasi colore")}
                     >
                       <input
                         type="color"
                         value={strip.customColor || XR18_COLORS[strip.color]?.hex || '#06b6d4'}
-                        onChange={(e) => set('customColor', e.target.value, 'Colore personalizzato')}
+                        onChange={(e) => set('customColor', e.target.value, tr("Colore personalizzato"))}
                         className="w-4 h-4 bg-transparent border-0 cursor-pointer"
                       />
-                      Libero
+                      {tr("Libero")}
                     </label>
                   </div>
                 </div>
 
                 <div>
                   <label className="text-[11px] text-slate-400 block mb-1.5">
-                    Icona Strumento (stile Mixing Station)
+                    {tr("Icona Strumento (stile Mixing Station)")}
                   </label>
                   <div className="grid grid-cols-6 gap-1.5">
                     {CHANNEL_ICONS.map((item) => {
@@ -511,7 +510,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => set('icon', item.id, `Icona ${item.label}`)}
+                          onClick={() => set('icon', item.id, tr("Icona {label}", { label: item.label }))}
                           className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-lg border text-[9px] transition-all cursor-pointer ${
                             active
                               ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.2)]'
@@ -536,7 +535,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
               {strip.preamp && (
                 <div className="console-panel rounded-xl p-4 flex flex-col gap-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Preamplificatore Midas (XR18)
+                    {tr("Preamplificatore Midas (XR18)")}
                   </h3>
                   <div className="flex items-center justify-around">
                     <RotaryKnob
@@ -562,18 +561,18 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => set('preamp.invert', !strip.preamp!.invert, `${strip.name} Polarità`)}
+                        onClick={() => set('preamp.invert', !strip.preamp!.invert, tr("{name} Polarità", { name: strip.name }))}
                         className={`px-4 py-2 rounded-lg text-xs font-bold border cursor-pointer ${
                           strip.preamp.invert
                             ? 'bg-amber-500/25 text-amber-300 border-amber-400/50'
                             : 'bg-[#141a27] text-slate-300 border-white/10'
                         }`}
                       >
-                        Ø INVERTI FASE
+                        {tr("Ø INVERTI FASE")}
                       </button>
                       <button
                         type="button"
-                        onClick={() => set('preamp.usbReturn', !strip.preamp!.usbReturn, `${strip.name} USB Return`)}
+                        onClick={() => set('preamp.usbReturn', !strip.preamp!.usbReturn, tr("{name} USB Return", { name: strip.name }))}
                         className={`px-4 py-2 rounded-lg text-xs font-bold border cursor-pointer ${
                           strip.preamp.usbReturn
                             ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400/50'
@@ -590,7 +589,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
               {/* Mute Groups, DCA, Stereo Link & Channel FX Insert */}
               <div className="console-panel rounded-xl p-4 flex flex-col gap-4 lg:col-span-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Link Stereo, Insert FX &amp; Gruppi
+                  {tr("Link Stereo, Insert FX & Gruppi")}
                 </h3>
                 <div className="flex flex-wrap items-center gap-5">
                   {(strip.kind === 'ch' || strip.kind === 'bus') && (
@@ -607,19 +606,19 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                             : 'bg-[#121724] text-slate-300 border-white/10 hover:text-white'
                         }`}
                       >
-                        🔗 Link Stereo {strip.index % 2 === 1 ? `${strip.index}-${strip.index + 1}` : `${strip.index - 1}-${strip.index}`}:{' '}
+                        {tr("🔗 Link Stereo")} {strip.index % 2 === 1 ? `${strip.index}-${strip.index + 1}` : `${strip.index - 1}-${strip.index}`}:{' '}
                         {strip.stereoLink ? 'ON' : 'OFF'}
                       </button>
 
                       {onSetLinkCfg && (
                         <div className="flex items-center gap-1 bg-[#080c14] px-2 py-1 rounded-lg border border-white/10 text-[10px]">
-                          <span className="text-slate-500 mr-1">Condividi:</span>
+                          <span className="text-slate-500 mr-1">{tr("Condividi:")}</span>
                           {(
                             [
-                              ['preamp', 'Preamp'],
+                              ['preamp', tr("Preamp")],
                               ['eq', 'EQ'],
-                              ['dyn', 'Dyn'],
-                              ['fdrmute', 'Fader/Mute'],
+                              ['dyn', tr("Dyn")],
+                              ['fdrmute', tr("Fader/Mute")],
                             ] as const
                           ).map(([k, lbl]) => {
                             const active = (state.linkCfg ?? { preamp: false, eq: true, dyn: true, fdrmute: true })[k];
@@ -645,17 +644,17 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
 
                   {(strip.kind === 'ch' || strip.kind === 'bus' || strip.kind === 'lr') && (
                     <div className="flex items-center gap-2 bg-[#080c14] px-2.5 py-1 rounded-lg border border-white/10">
-                      <span className="text-[11px] text-slate-400 font-semibold">Insert FX:</span>
+                      <span className="text-[11px] text-slate-400 font-semibold">{tr("Insert FX:")}</span>
                       <select
                         value={strip.insertSlot ?? 0}
-                        onChange={(e) => set('insertSlot', Number(e.target.value), 'Insert FX Slot')}
+                        onChange={(e) => set('insertSlot', Number(e.target.value), tr("Insert FX Slot"))}
                         className="bg-[#0e1420] border border-white/10 rounded px-2 py-0.5 text-xs text-slate-200"
                       >
-                        <option value={0}>Nessuno (Off)</option>
+                        <option value={0}>{tr("Nessuno (Off)")}</option>
                         {strip.kind === 'lr'
                           ? state.fxSlots.map((fx) => (
                               <option key={fx.index} value={fx.index}>
-                                FX {fx.index} Stereo ({fx.typeName})
+                                FX {fx.index} {tr("Stereo (")}{fx.typeName})
                               </option>
                             ))
                           : state.fxSlots.flatMap((fx) => [
@@ -669,7 +668,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                       </select>
                       <button
                         type="button"
-                        onClick={() => set('insertOn', !strip.insertOn, 'Insert FX On/Off')}
+                        onClick={() => set('insertOn', !strip.insertOn, tr("Insert FX On/Off"))}
                         disabled={!strip.insertSlot}
                         className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer disabled:opacity-35 ${
                           strip.insertOn
@@ -685,14 +684,14 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
 
                 <div className="flex flex-wrap gap-6 pt-1 border-t border-white/[0.06]">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400 mr-1">Mute Groups:</span>
+                    <span className="text-xs text-slate-400 mr-1">{tr("Mute Groups:")}</span>
                     {[0, 1, 2, 3].map((i) => {
                       const active = (strip.muteGroups & (1 << i)) !== 0;
                       return (
                         <button
                           key={i}
                           type="button"
-                          onClick={() => set('muteGroups', strip.muteGroups ^ (1 << i), 'Mute Group')}
+                          onClick={() => set('muteGroups', strip.muteGroups ^ (1 << i), tr("Mute Group"))}
                           className={`w-9 h-8 rounded-lg text-xs font-bold border cursor-pointer ${
                             active
                               ? 'bg-red-500/25 text-red-300 border-red-400/60'
@@ -706,7 +705,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400 mr-1">DCA Groups:</span>
+                    <span className="text-xs text-slate-400 mr-1">{tr("DCA Groups:")}</span>
                     {[0, 1, 2, 3].map((i) => {
                       const active = (strip.dcaGroups & (1 << i)) !== 0;
                       const dcaLabel = state.dcas[i]?.name?.trim()
@@ -716,7 +715,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                         <button
                           key={i}
                           type="button"
-                          onClick={() => set('dcaGroups', strip.dcaGroups ^ (1 << i), 'DCA Group')}
+                          onClick={() => set('dcaGroups', strip.dcaGroups ^ (1 << i), tr("DCA Group"))}
                           className={`px-3 h-8 rounded-lg text-xs font-bold border cursor-pointer ${
                             active
                               ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400/60'
@@ -739,30 +738,30 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
               {(strip.kind === 'bus' || strip.kind === 'lr') && (
                 <div className="flex items-center justify-between bg-[#0c101a] px-3 py-2 rounded-xl border border-white/[0.08]">
                   <span className="text-xs font-bold text-slate-300">
-                    Modalità Equalizzatore ({strip.name}):
+                    {tr("Modalità Equalizzatore (")}{strip.name}):
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => set('eq.mode', 'peq', `${strip.name} Modo PEQ`)}
+                      onClick={() => set('eq.mode', 'peq', tr("{name} Modo PEQ", { name: strip.name }))}
                       className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                         (strip.eq.mode ?? 'peq') === 'peq'
                           ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
                           : 'bg-[#141a29] text-slate-400 border-white/10 hover:text-white'
                       }`}
                     >
-                      PEQ Parametrico (6 Bande)
+                      {tr("PEQ Parametrico (6 Bande)")}
                     </button>
                     <button
                       type="button"
-                      onClick={() => set('eq.mode', 'geq', `${strip.name} Modo GEQ 31`)}
+                      onClick={() => set('eq.mode', 'geq', tr("{name} Modo GEQ 31", { name: strip.name }))}
                       className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                         strip.eq.mode === 'geq'
                           ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
                           : 'bg-[#141a29] text-slate-400 border-white/10 hover:text-white'
                       }`}
                     >
-                      GEQ Grafico (31 Bande + Anti-Fischio RTA)
+                      {tr("GEQ Grafico (31 Bande + Anti-Fischio RTA)")}
                     </button>
                   </div>
                 </div>
@@ -780,7 +779,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                   onChangeBand={(idx, val) => set(`eq.geq.${idx}`, val, `${strip.name} GEQ`)}
                   onResetFlat={() => {
                     for (let i = 0; i < 31; i++) {
-                      set(`eq.geq.${i}`, 0.5, `${strip.name} Reset GEQ`);
+                      set(`eq.geq.${i}`, 0.5, tr("{name} Reset GEQ", { name: strip.name }));
                     }
                   }}
                 />
@@ -793,7 +792,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                   rta={meters?.rta ?? []}
                   onToggleEq={() => set('eq.on', !strip.eq!.on, `${strip.name} EQ`)}
                   onToggleHpf={strip.preamp ? () => set('preamp.hpfOn', !strip.preamp!.hpfOn, 'HPF') : undefined}
-                  onChangeHpfFreq={strip.preamp ? (v) => set('preamp.hpfFreq', v, 'HPF Freq') : undefined}
+                  onChangeHpfFreq={strip.preamp ? (v) => set('preamp.hpfFreq', v, tr("HPF Freq")) : undefined}
                   onChangeBand={(idx, field, val) => set(`eq.bands.${idx}.${field}`, val, `EQ B${idx + 1} ${field}`)}
                 />
               )}
@@ -833,7 +832,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                     </div>
                     <select
                       value={s.tap}
-                      onChange={(e) => set(`sends.${idx}.tap`, Number(e.target.value), 'Send Tap')}
+                      onChange={(e) => set(`sends.${idx}.tap`, Number(e.target.value), tr("Send Tap"))}
                       className="bg-[#070a10] border border-white/10 rounded px-1 py-0.5 text-[9px] font-mono-num text-slate-300"
                     >
                       {SEND_TAP_LABELS.map((lbl, tIdx) => (
@@ -844,7 +843,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                     </select>
                     <button
                       type="button"
-                      onClick={() => set(`sends.${idx}.on`, !s.on, 'Send On/Off')}
+                      onClick={() => set(`sends.${idx}.on`, !s.on, tr("Send On/Off"))}
                       className={`h-6 rounded text-[9px] font-bold border cursor-pointer ${
                         s.on
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
@@ -856,7 +855,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
                     <div className="flex-1 min-h-[160px]">
                       <Fader
                         value={s.level}
-                        onChange={(v) => set(`sends.${idx}.level`, v, `Send ${targetName}`)}
+                        onChange={(v) => set(`sends.${idx}.level`, v, tr("Send {targetName}", { targetName }))}
                         accentHex={accent}
                       />
                     </div>
@@ -871,7 +870,7 @@ export const ChannelDetailView: React.FC<ChannelDetailViewProps> = ({
 
           {((tab === 'eq' && !strip.eq) || (tab === 'dyn' && !strip.dyn && !strip.gate) || (tab === 'sends' && !strip.sends)) && (
             <div className="h-48 flex items-center justify-center text-sm text-slate-500">
-              Questa sezione non è presente sul tipo di canale selezionato ({strip.kind.toUpperCase()}).
+              {tr("Questa sezione non è presente sul tipo di canale selezionato (")}{strip.kind.toUpperCase()}).
             </div>
           )}
         </div>

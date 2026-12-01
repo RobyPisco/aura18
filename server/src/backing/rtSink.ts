@@ -1,3 +1,4 @@
+import { tk } from '@aura18/shared';
 import audify from 'audify';
 import { FRAME, OUTPUT_RATE, type AudioSink } from './player.js';
 
@@ -35,7 +36,7 @@ export class RtAudioSink implements AudioSink {
   public start(next: () => Float32Array | null, onFramePlayed: () => void, onDrained: () => void): void {
     this.stop();
     const dev = this.findDevice();
-    if (!dev) throw new Error('Uscita del mixer non trovata');
+    if (!dev) throw new Error(tk('Uscita del mixer non trovata'));
     const rt = new RtAudio(RtAudioApi.WINDOWS_WASAPI);
     this.rt = rt;
     this.outstanding = 0;

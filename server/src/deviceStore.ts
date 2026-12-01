@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AuthConfig, BandDevice, ClientWsMessage, DeviceRole, MonitorBusRules } from '@aura18/shared';
-import { deviceBuses } from '@aura18/shared';
+import { deviceBuses, tk } from '@aura18/shared';
 import { DATA_DIR as APP_DATA_DIR } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -106,10 +106,10 @@ export class DeviceStore {
     presentedToken?: string,
   ): { ok: true; device: BandDevice; token: string } | { ok: false; error: string } {
     if (!DEVICE_ID_RE.test(deviceId)) {
-      return { ok: false, error: 'Identificativo del dispositivo non valido.' };
+      return { ok: false, error: tk('Identificativo del dispositivo non valido.') };
     }
     if (this.data.auth.requirePin && pin.trim() !== this.data.auth.pin) {
-      return { ok: false, error: 'PIN non valido. Chiedi il PIN al fonico.' };
+      return { ok: false, error: tk('PIN non valido. Chiedi il PIN al fonico.') };
     }
 
     const token = crypto.randomBytes(32).toString('hex');

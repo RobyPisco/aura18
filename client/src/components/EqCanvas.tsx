@@ -8,8 +8,7 @@ import {
   eqQNormToVal,
   evaluateTotalEqDb,
   formatHz,
-  hpfNormToHz,
-} from '@aura18/shared';
+  hpfNormToHz, tr } from '@aura18/shared';
 import { RotaryKnob } from './RotaryKnob';
 
 const BAND_COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7', '#ec4899'];
@@ -287,7 +286,7 @@ export const EqCanvas: React.FC<EqCanvasProps> = ({
           )}
         </div>
         <span className="text-[11px] text-slate-500">
-          Trascina i nodi sul grafico · Rotellina mouse = Q · RTA 100 bande live
+          {tr("Trascina i nodi sul grafico · Rotellina mouse = Q · RTA 100 bande live")}
         </span>
       </div>
 
@@ -323,7 +322,7 @@ export const EqCanvas: React.FC<EqCanvasProps> = ({
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-bold flex items-center gap-1.5" style={{ color }}>
                   <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
-                  Banda {idx + 1}
+                  {tr("Banda")} {idx + 1}
                 </span>
                 <select
                   value={b.type}
@@ -339,7 +338,7 @@ export const EqCanvas: React.FC<EqCanvasProps> = ({
               </div>
               <div className="flex items-center justify-around">
                 <RotaryKnob
-                  label="Freq"
+                  label={tr("Freq")}
                   value={b.f}
                   onChange={(v) => onChangeBand(idx, 'f', v)}
                   valueText={`${formatHz(eqFreqNormToHz(b.f))}Hz`}

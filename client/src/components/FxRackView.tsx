@@ -7,8 +7,7 @@ import {
   getFxAlgorithm,
   formatDb,
   eqGainNormToDb,
-  XR18_COLORS,
-} from '@aura18/shared';
+  XR18_COLORS, tr } from '@aura18/shared';
 import { ChevronDown, ChevronUp, Sparkles, AlertTriangle, Activity } from 'lucide-react';
 import { RotaryKnob } from './RotaryKnob';
 import { Fader } from './Fader';
@@ -68,10 +67,10 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-cyan-400" />
-              Rack Effetti XR18 Completo (4 Slot · {XR18_FX_CATALOG.length} Algoritmi DSP Ufficiali)
+              {tr("Rack Effetti XR18 Completo (4 Slot ·")} {XR18_FX_CATALOG.length} {tr("Algoritmi DSP Ufficiali)")}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Tutti i processori interni Behringer/Midas: Lexicon 480L, EMT 250, Delay, Combinator Multiband, DeEsser, Pultec, LA-2A, 1176 e Amp.
+              {tr("Tutti i processori interni Behringer/Midas: Lexicon 480L, EMT 250, Delay, Combinator Multiband, DeEsser, Pultec, LA-2A, 1176 e Amp.")}
             </p>
           </div>
           <button
@@ -80,7 +79,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
             className="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Pianifica FX per la mia Band
+            {tr("Pianifica FX per la mia Band")}
           </button>
         </div>
 
@@ -95,7 +94,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                 : 'bg-[#121725] text-slate-400 border-white/10 hover:text-white'
             }`}
           >
-            Tutti ({XR18_FX_CATALOG.length})
+            {tr("Tutti (")}{XR18_FX_CATALOG.length})
           </button>
           {FX_CATEGORIES.map((cat) => {
             const count = XR18_FX_CATALOG.filter((a) => a.category === cat).length;
@@ -159,7 +158,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                             ? 'bg-amber-500/20 text-amber-300 border-amber-400/50'
                             : 'bg-[#0a0e16] text-slate-400 border-white/10'
                         }`}
-                        title="Commuta tra Send/Return (Bus FX) e Insert su Canale/Master"
+                        title={tr("Commuta tra Send/Return (Bus FX) e Insert su Canale/Master")}
                       >
                         {slot.insert ? 'INSERT' : 'SEND/RTN'}
                       </button>
@@ -173,7 +172,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                       {/* Ensure currently active algorithm is always visible even when another category filter is selected */}
                       {catFilter !== 'ALL' && alg.category !== catFilter && (
                         <option value={alg.id}>
-                          ★ [{alg.code}] {alg.name} (Attivo)
+                          ★ [{alg.code}] {alg.name} {tr("(Attivo)")}
                         </option>
                       )}
                       {categoriesToShow.map((cat) => (
@@ -193,7 +192,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                         onClick={() => onSetFxInsert(slotIdx, true)}
                         className="text-[10px] text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/35 rounded-lg px-2 py-1 text-left cursor-pointer"
                       >
-                        💡 Questo processore ({alg.code}) rende al meglio in <strong>INSERT</strong> — clicca per attivarlo
+                        {tr("💡 Questo processore (")}{alg.code}{tr(") rende al meglio in")} <strong>INSERT</strong> {tr("— clicca per attivarlo")}
                       </button>
                     )}
 
@@ -201,7 +200,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                     {slot.insert ? (
                       <div className="bg-[#080b12] p-2 rounded-xl border border-amber-400/25 flex flex-col gap-1.5">
                         <div className="text-[9px] font-bold uppercase tracking-wider text-amber-300/90 flex items-center justify-between">
-                          <span>Insert Indipendenti L / R</span>
+                          <span>{tr("Insert Indipendenti L / R")}</span>
                           {isLrInserted && <span className="text-red-400">STEREO LR</span>}
                         </div>
 
@@ -234,23 +233,23 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                   else onSetFxInsertRoute(slotIdx, side, val || null);
                                 }}
                                 className="flex-1 h-6 px-1.5 rounded bg-[#0e1422] border border-white/10 text-[11px] font-semibold text-white truncate cursor-pointer"
-                                title={`Assegna Lato ${side} di FX ${slot.index} a un canale, bus o MAIN LR`}
+                                title={tr("Assegna Lato {side} di FX {index} a un canale, bus o MAIN LR", { side, index: slot.index })}
                               >
-                                <option value="">— Nessuno (None) —</option>
-                                <optgroup label="── Master Stereo ──">
-                                  <option value="lr">MAIN LR (Stereo L+R)</option>
+                                <option value="">{tr("— Nessuno (None) —")}</option>
+                                <optgroup label={tr("── Master Stereo ──")}>
+                                  <option value="lr">{tr("MAIN LR (Stereo L+R)")}</option>
                                 </optgroup>
-                                <optgroup label="── Canali Ingressi 1–16 ──">
+                                <optgroup label={tr("── Canali Ingressi 1–16 ──")}>
                                   {state.channels.map((c) => (
                                     <option key={c.id} value={c.id}>
                                       CH {String(c.index).padStart(2, '0')} · {c.name || `CH ${c.index}`}
                                     </option>
                                   ))}
                                 </optgroup>
-                                <optgroup label="── Monitor Bus 1–6 ──">
+                                <optgroup label={tr("── Monitor Bus 1–6 ──")}>
                                   {state.buses.map((b) => (
                                     <option key={b.id} value={b.id}>
-                                      Bus {b.index} · {b.name}
+                                      {tr("Bus")} {b.index} · {b.name}
                                     </option>
                                   ))}
                                 </optgroup>
@@ -263,7 +262,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                       owner.id,
                                       'insertOn',
                                       !owner.insertOn,
-                                      `Insert ${owner.name}`,
+                                      tr("Insert {name}", { name: owner.name }),
                                     )
                                   }
                                   className={`px-1.5 h-6 rounded text-[9px] font-extrabold border cursor-pointer shrink-0 ${
@@ -271,7 +270,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                       ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/50'
                                       : 'bg-[#141a27] text-slate-500 border-white/10'
                                   }`}
-                                  title="Attiva / Bypass Insert su questo canale"
+                                  title={tr("Attiva / Bypass Insert su questo canale")}
                                 >
                                   {owner.insertOn ? 'ON' : 'BYP'}
                                 </button>
@@ -308,7 +307,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                 fxReturn.id,
                                 'fader',
                                 parseFloat(e.target.value),
-                                `${fxReturn.name} Return`,
+                                tr("{name} Return", { name: fxReturn.name }),
                               )
                             }
                             className="flex-1 h-1.5 accent-cyan-400"
@@ -337,7 +336,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                           <div className="flex flex-col gap-1.5">
                             <div className="text-xs font-extrabold text-white flex items-center gap-2">
                               <span>
-                                {isDual ? 'Dual 31-Bande (Lato A + Lato B indipendenti)' : 'Stereo 31-Bande ISO (20 Hz – 20 kHz)'}
+                                {isDual ? tr("Dual 31-Bande (Lato A + Lato B indipendenti)") : tr("Stereo 31-Bande ISO (20 Hz – 20 kHz)")}
                               </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -356,7 +355,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                         : 'bg-[#121827] text-slate-400 border-white/10'
                                     }`}
                                   >
-                                    Lato A (L){ownerL ? `: ${ownerL.name}` : ''}
+                                    {tr("Lato A (L)")}{ownerL ? `: ${ownerL.name}` : ''}
                                   </button>
                                   <button
                                     type="button"
@@ -371,7 +370,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                         : 'bg-[#121827] text-slate-400 border-white/10'
                                     }`}
                                   >
-                                    Lato B (R){ownerR ? `: ${ownerR.name}` : ''}
+                                    {tr("Lato B (R)")}{ownerR ? `: ${ownerR.name}` : ''}
                                   </button>
                                 </>
                               )}
@@ -391,7 +390,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                     : 'bg-cyan-600 hover:bg-cyan-500 text-white border-cyan-400/50'
                                 }`}
                               >
-                                {isOpen ? 'Chiudi 31 Bande ▲' : 'Apri 31 Bande + RTA ▼'}
+                                {isOpen ? tr("Chiudi 31 Bande ▲") : tr("Apri 31 Bande + RTA ▼")}
                               </button>
                             </div>
                           </div>
@@ -409,13 +408,13 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
                                   : 'bg-[#121827] text-slate-400 border-white/10'
                               }`}
-                              title="Segui automaticamente con l'RTA il canale/bus inserito su questo GEQ"
+                              title={tr("Segui automaticamente con l'RTA il canale/bus inserito su questo GEQ")}
                             >
                               <Activity className="w-3.5 h-3.5" />
-                              RTA Follow
+                              {tr("RTA Follow")}
                             </button>
                             <RotaryKnob
-                              label={`Out Gain ${isDual ? side : ''}`}
+                              label={tr("Out Gain {v0}", { v0: isDual ? side : '' })}
                               value={outGainNorm}
                               onChange={(v) => onSetFxParam(slotIdx, baseOffset + 31, v)}
                               valueText={`${outGainDb >= 0 ? '+' : ''}${outGainDb.toFixed(1)} dB`}
@@ -459,8 +458,8 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                             className="text-[11px] font-bold text-cyan-300 hover:text-cyan-200 flex items-center gap-1 cursor-pointer"
                           >
                             {expandedParamsSlot === slotIdx
-                              ? 'Nascondi parametri avanzati ▲'
-                              : `Tutti i parametri (${alg.params.length}) · Lato B / Avanzati ▼`}
+                              ? tr("Nascondi parametri avanzati ▲")
+                              : tr("Tutti i parametri ({length}) · Lato B / Avanzati ▼", { length: alg.params.length })}
                           </button>
                         </div>
                       )}
@@ -470,7 +469,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                   {/* Right: Eject Sends Drawer Button */}
                   <div className="lg:w-36 shrink-0 flex lg:flex-col items-center justify-between gap-2">
                     <div className="text-[10px] text-slate-400 text-center">
-                      <span className="font-mono-num text-white font-semibold">{activeSenders}</span> canali inviati
+                      <span className="font-mono-num text-white font-semibold">{activeSenders}</span> {tr("canali inviati")}
                     </div>
                     <button
                       type="button"
@@ -481,13 +480,13 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                           : 'bg-[#151c2c] text-slate-300 border-white/10 hover:text-white'
                       }`}
                     >
-                      Mandate
+                      {tr("Mandate")}
                       {isDrawerOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                     {slot.insert && activeSenders > 0 && (
                       <div className="flex items-center gap-1 text-[9px] text-amber-300">
                         <AlertTriangle className="w-3 h-3 shrink-0" />
-                        Slot in Insert
+                        {tr("Slot in Insert")}
                       </div>
                     )}
                   </div>
@@ -499,7 +498,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                   expandedParamsSlot === slotIdx && (
                     <div className="border-t border-white/10 bg-[#080b12] p-3.5">
                       <div className="text-[10px] uppercase tracking-wider text-cyan-300/90 font-bold mb-2.5">
-                        Parametri Avanzati / Lato B — FX {slot.index} ({alg.name})
+                        {tr("Parametri Avanzati / Lato B — FX")} {slot.index} ({alg.name})
                       </div>
                       <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-3">
                         {alg.params.slice(6).map((pDef, relIdx) => {
@@ -554,7 +553,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                             onSetRtaPos={onSetRtaPos}
                             onToggleEq={() => {
                               if (owner) {
-                                onChangeParam(owner.id, 'insertOn', !owner.insertOn, `Bypass ${alg.name}`);
+                                onChangeParam(owner.id, 'insertOn', !owner.insertOn, tr("Bypass {name}", { name: alg.name }));
                               }
                             }}
                             onChangeBand={(bandIdx, normVal) =>
@@ -574,7 +573,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                 {isDrawerOpen && (
                   <div className="border-t border-white/10 bg-[#080b12] p-3">
                     <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">
-                      Cassetto Mandate verso FX {slot.index} ({alg.name})
+                      {tr("Cassetto Mandate verso FX")} {slot.index} ({alg.name})
                     </div>
                     <div className="flex items-stretch gap-2 overflow-x-auto pb-1 h-[220px]">
                       {state.channels.map((ch) => {
@@ -600,7 +599,7 @@ export const FxRackView: React.FC<FxRackViewProps> = ({
                                     ch.id,
                                     `sends.${sendIndex}.level`,
                                     v,
-                                    `${ch.name} → FX ${slot.index}`,
+                                    tr("{name} → FX {index}", { name: ch.name, index: slot.index }),
                                   )
                                 }
                                 accentHex={accent}

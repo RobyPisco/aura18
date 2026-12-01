@@ -19,6 +19,7 @@ import { GoProModal, type GoProCam } from './components/GoProModal';
 import { LockScreenModal } from './components/LockScreenModal';
 import { PairingScreen } from './components/PairingScreen';
 
+import { tr } from '@aura18/shared';
 // Lazy-load secondary views so smartphones & older iPads boot Monitor/Mixer/Leggio in milliseconds
 const SamplerView = lazy(() => import('./components/SamplerView').then((m) => ({ default: m.SamplerView })));
 const ControlPanelView = lazy(() => import('./components/ControlPanelView').then((m) => ({ default: m.ControlPanelView })));
@@ -303,7 +304,7 @@ export const App: React.FC = () => {
   const loadingScreen = (
     <div className="h-[100dvh] w-full bg-[#090b10] flex flex-col items-center justify-center gap-3 text-slate-300">
       <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 animate-pulse" />
-      <div className="text-sm font-semibold tracking-widest uppercase">Connessione ad AURA 18…</div>
+      <div className="text-sm font-semibold tracking-widest uppercase">{tr("Connessione ad AURA 18…")}</div>
     </div>
   );
 
@@ -355,10 +356,10 @@ export const App: React.FC = () => {
               type="button"
               onClick={() => setMusicianTab('monitor')}
               className="fixed bottom-3 right-3 z-50 px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shadow-[0_0_20px_rgba(16,185,129,0.55)] border border-emerald-200 flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Torna al tuo Monitor Mix personale"
+              title={tr("Torna al tuo Monitor Mix personale")}
             >
               <Headphones className="w-4 h-4" />
-              Monitor
+              {tr("Monitor")}
             </button>
             <StageView
               backing={backing}              canControlBacking={canControlBacking}              onBackingPlay={backingPlay}              onBackingStop={backingStop}              onBackingRescan={backingRescan}              show={show}
@@ -410,9 +411,9 @@ export const App: React.FC = () => {
         onResetAll={() => {
           if (
             window.confirm(
-              `Rimettere sul mixer i valori di partenza? Annulla ${sessionChanges} ${
-                sessionChanges === 1 ? 'modifica fatta' : 'modifiche fatte'
-              } da AURA dall'ultimo collegamento o dall'ultimo "Mantieni modifiche". Le modifiche fatte da altre app restano.`,
+              sessionChanges === 1
+                ? tr("Rimettere sul mixer i valori di partenza? Annulla 1 modifica fatta da AURA dall'ultimo collegamento o dall'ultimo \"Mantieni modifiche\". Le modifiche fatte da altre app restano.")
+                : tr("Rimettere sul mixer i valori di partenza? Annulla {n} modifiche fatte da AURA dall'ultimo collegamento o dall'ultimo \"Mantieni modifiche\". Le modifiche fatte da altre app restano.", { n: sessionChanges }),
             )
           ) {
             resetAll();
@@ -475,7 +476,7 @@ export const App: React.FC = () => {
       <Suspense
         fallback={
           <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
-            Caricamento modulo…
+            {tr("Caricamento modulo…")}
           </div>
         }
       >
@@ -583,14 +584,14 @@ export const App: React.FC = () => {
         <div className="fixed inset-x-0 bottom-0 h-[62vh] z-40 bg-[#0b0f18] border-t-2 border-cyan-400/50 shadow-[0_-18px_40px_rgba(0,0,0,0.85)] flex flex-col">
           <div className="h-9 shrink-0 px-4 bg-[#111726] border-b border-white/10 flex items-center justify-between">
             <span className="text-xs font-bold text-cyan-300">
-              {quickDrawer === 'monitor' ? 'Mix Monitor al volo' : 'Accordatore & Spettro al volo'}
+              {quickDrawer === 'monitor' ? tr("Mix Monitor al volo") : tr("Accordatore & Spettro al volo")}
             </span>
             <button
               type="button"
               onClick={() => setQuickDrawer(null)}
               className="px-2.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs text-white flex items-center gap-1 cursor-pointer"
             >
-              Torna alla vista (Esc) <X className="w-3.5 h-3.5" />
+              {tr("Torna alla vista (Esc)")} <X className="w-3.5 h-3.5" />
             </button>
           </div>
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -661,7 +662,7 @@ export const App: React.FC = () => {
         onClose={() => setAiModalOpen(false)}
         onApplyChanges={(changes) => {
           for (const ch of changes) {
-            setParam(ch.stripId, ch.path, ch.value, `IA: ${ch.humanSummary}`);
+            setParam(ch.stripId, ch.path, ch.value, `IA: ${tr(ch.humanSummary)}`);
           }
         }}
       />

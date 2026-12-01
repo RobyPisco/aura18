@@ -9,8 +9,7 @@ import {
   eqFreqNormToHz,
   formatHz,
   gateRangeNormToDb,
-  gateThrNormToDb,
-} from '@aura18/shared';
+  gateThrNormToDb, tr } from '@aura18/shared';
 import { RotaryKnob } from './RotaryKnob';
 
 const SC_FILTER_TYPES = [
@@ -141,7 +140,7 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onChange('dyn.on', !dyn.on, 'Compressor On/Off')}
+                onClick={() => onChange('dyn.on', !dyn.on, tr("Compressor On/Off"))}
                 className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                   dyn.on
                     ? 'bg-amber-500/20 text-amber-300 border-amber-400/50'
@@ -152,10 +151,10 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onChange('dyn.mode', dyn.mode === 0 ? 1 : 0, 'Comp/Exp Mode')}
+                onClick={() => onChange('dyn.mode', dyn.mode === 0 ? 1 : 0, tr("Comp/Exp Mode"))}
                 className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#0a0e16] border border-white/10 text-slate-300 hover:text-white cursor-pointer"
               >
-                {dyn.mode === 0 ? 'Passa a EXP' : 'Passa a COMP'}
+                {dyn.mode === 0 ? tr("Passa a EXP") : tr("Passa a COMP")}
               </button>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-mono-num">
@@ -176,45 +175,45 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
             />
             <div className="grid grid-cols-3 gap-3 flex-1">
               <RotaryKnob
-                label="Thresh"
+                label={tr("Thresh")}
                 value={dyn.thr}
-                onChange={(v) => onChange('dyn.thr', v, 'Comp Threshold')}
+                onChange={(v) => onChange('dyn.thr', v, tr("Comp Threshold"))}
                 valueText={`${compThrNormToDb(dyn.thr).toFixed(1)}dB`}
                 accent="#f59e0b"
               />
               <RotaryKnob
-                label="Ratio"
+                label={tr("Ratio")}
                 value={dyn.ratio / (COMP_RATIOS.length - 1)}
-                onChange={(v) => onChange('dyn.ratio', Math.round(v * (COMP_RATIOS.length - 1)), 'Comp Ratio')}
+                onChange={(v) => onChange('dyn.ratio', Math.round(v * (COMP_RATIOS.length - 1)), tr("Comp Ratio"))}
                 valueText={`${COMP_RATIOS[dyn.ratio]}:1`}
                 accent="#f59e0b"
               />
               <RotaryKnob
-                label="Make-up"
+                label={tr("Make-up")}
                 value={dyn.mgain}
-                onChange={(v) => onChange('dyn.mgain', v, 'Comp Make-up')}
+                onChange={(v) => onChange('dyn.mgain', v, tr("Comp Make-up"))}
                 valueText={`+${compGainNormToDb(dyn.mgain).toFixed(1)}`}
                 accent="#f59e0b"
                 defaultValue={0}
               />
               <RotaryKnob
-                label="Attack"
+                label={tr("Attack")}
                 value={dyn.attack}
-                onChange={(v) => onChange('dyn.attack', v, 'Comp Attack')}
+                onChange={(v) => onChange('dyn.attack', v, tr("Comp Attack"))}
                 valueText={`${Math.round(dyn.attack * 120)}ms`}
                 accent="#38bdf8"
               />
               <RotaryKnob
-                label="Release"
+                label={tr("Release")}
                 value={dyn.release}
-                onChange={(v) => onChange('dyn.release', v, 'Comp Release')}
+                onChange={(v) => onChange('dyn.release', v, tr("Comp Release"))}
                 valueText={`${Math.round(5 + dyn.release * 3995)}ms`}
                 accent="#38bdf8"
               />
               <RotaryKnob
-                label="Mix"
+                label={tr("Mix")}
                 value={dyn.mix}
-                onChange={(v) => onChange('dyn.mix', v, 'Comp Mix')}
+                onChange={(v) => onChange('dyn.mix', v, tr("Comp Mix"))}
                 valueText={`${Math.round(dyn.mix * 100)}%`}
                 accent="#22c55e"
                 defaultValue={1}
@@ -224,13 +223,13 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
 
           {/* Compressor Sidechain & Key Filter (XR18 Hardware) */}
           <div className="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">Sidechain:</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">{tr("Sidechain:")}</span>
             <select
               value={dyn.keysrc ?? 0}
-              onChange={(e) => onChange('dyn.keysrc', Number(e.target.value), 'Comp Key Source')}
+              onChange={(e) => onChange('dyn.keysrc', Number(e.target.value), tr("Comp Key Source"))}
               className="h-7 px-2 rounded-lg bg-[#080b12] border border-white/15 text-xs text-white"
             >
-              <option value={0}>Self (Canale stesso)</option>
+              <option value={0}>{tr("Self (Canale stesso)")}</option>
               {channels.map((c) => (
                 <option key={c.id} value={c.index}>
                   CH {String(c.index).padStart(2, '0')} · {c.name || `CH ${c.index}`}
@@ -238,26 +237,26 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
               ))}
               {buses.map((b) => (
                 <option key={b.id} value={16 + b.index}>
-                  Bus {b.index} · {b.name}
+                  {tr("Bus")} {b.index} · {b.name}
                 </option>
               ))}
             </select>
             <button
               type="button"
-              onClick={() => onChange('dyn.filterOn', !dyn.filterOn, 'Comp SC Filter')}
+              onClick={() => onChange('dyn.filterOn', !dyn.filterOn, tr("Comp SC Filter"))}
               className={`h-7 px-2.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
                 dyn.filterOn
                   ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
                   : 'bg-[#121827] text-slate-400 border-white/10'
               }`}
             >
-              Filtro {dyn.filterOn ? 'ON' : 'OFF'}
+              {tr("Filtro")} {dyn.filterOn ? 'ON' : 'OFF'}
             </button>
             {dyn.filterOn && (
               <>
                 <select
                   value={dyn.filterType ?? 4}
-                  onChange={(e) => onChange('dyn.filterType', Number(e.target.value), 'Comp SC Type')}
+                  onChange={(e) => onChange('dyn.filterType', Number(e.target.value), tr("Comp SC Type"))}
                   className="h-7 px-1.5 rounded-lg bg-[#080b12] border border-white/10 text-[11px] text-cyan-300"
                 >
                   {SC_FILTER_TYPES.map((t, i) => (
@@ -272,7 +271,7 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
                   max={1}
                   step={0.01}
                   value={dyn.filterFreq ?? 0.5}
-                  onChange={(e) => onChange('dyn.filterFreq', parseFloat(e.target.value), 'Comp SC Freq')}
+                  onChange={(e) => onChange('dyn.filterFreq', parseFloat(e.target.value), tr("Comp SC Freq"))}
                   className="w-24 accent-cyan-400"
                 />
                 <span className="font-mono-num text-[10px] text-cyan-300">
@@ -290,7 +289,7 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
           <div className="flex items-center justify-between">
             <button
               type="button"
-              onClick={() => onChange('gate.on', !gate.on, 'Gate On/Off')}
+              onClick={() => onChange('gate.on', !gate.on, tr("Gate On/Off"))}
               className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                 gate.on
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
@@ -301,54 +300,54 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
             </button>
             <select
               value={gate.mode}
-              onChange={(e) => onChange('gate.mode', Number(e.target.value), 'Gate Mode')}
+              onChange={(e) => onChange('gate.mode', Number(e.target.value), tr("Gate Mode"))}
               className="bg-[#0a0e16] border border-white/10 rounded-lg px-2.5 py-1 text-xs text-slate-200"
             >
-              <option value={0}>Expander 2:1</option>
-              <option value={1}>Expander 3:1</option>
-              <option value={2}>Expander 4:1</option>
+              <option value={0}>{tr("Expander 2:1")}</option>
+              <option value={1}>{tr("Expander 3:1")}</option>
+              <option value={2}>{tr("Expander 4:1")}</option>
               <option value={3}>Gate</option>
-              <option value={4}>Ducker</option>
+              <option value={4}>{tr("Ducker")}</option>
             </select>
           </div>
 
           <div className="grid grid-cols-3 gap-4 py-4">
             <RotaryKnob
-              label="Thresh"
+              label={tr("Thresh")}
               value={gate.thr}
-              onChange={(v) => onChange('gate.thr', v, 'Gate Threshold')}
+              onChange={(v) => onChange('gate.thr', v, tr("Gate Threshold"))}
               valueText={`${gateThrNormToDb(gate.thr).toFixed(1)}dB`}
               accent="#10b981"
               size={50}
             />
             <RotaryKnob
-              label="Range"
+              label={tr("Range")}
               value={gate.range}
-              onChange={(v) => onChange('gate.range', v, 'Gate Range')}
+              onChange={(v) => onChange('gate.range', v, tr("Gate Range"))}
               valueText={`${gateRangeNormToDb(gate.range).toFixed(0)}dB`}
               accent="#10b981"
               size={50}
             />
             <RotaryKnob
-              label="Attack"
+              label={tr("Attack")}
               value={gate.attack}
-              onChange={(v) => onChange('gate.attack', v, 'Gate Attack')}
+              onChange={(v) => onChange('gate.attack', v, tr("Gate Attack"))}
               valueText={`${Math.round(gate.attack * 120)}ms`}
               accent="#38bdf8"
               size={50}
             />
             <RotaryKnob
-              label="Hold"
+              label={tr("Hold")}
               value={gate.hold}
-              onChange={(v) => onChange('gate.hold', v, 'Gate Hold')}
+              onChange={(v) => onChange('gate.hold', v, tr("Gate Hold"))}
               valueText={`${Math.round(gate.hold * 2000)}ms`}
               accent="#38bdf8"
               size={50}
             />
             <RotaryKnob
-              label="Release"
+              label={tr("Release")}
               value={gate.release}
-              onChange={(v) => onChange('gate.release', v, 'Gate Release')}
+              onChange={(v) => onChange('gate.release', v, tr("Gate Release"))}
               valueText={`${Math.round(5 + gate.release * 3995)}ms`}
               accent="#38bdf8"
               size={50}
@@ -357,13 +356,13 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
 
           {/* Gate Sidechain & Key Filter (perfect for Kick/Snare bleed rejection!) */}
           <div className="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/90">Key Filter:</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/90">{tr("Key Filter:")}</span>
             <select
               value={gate.keysrc ?? 0}
-              onChange={(e) => onChange('gate.keysrc', Number(e.target.value), 'Gate Key Source')}
+              onChange={(e) => onChange('gate.keysrc', Number(e.target.value), tr("Gate Key Source"))}
               className="h-7 px-2 rounded-lg bg-[#080b12] border border-white/15 text-xs text-white"
             >
-              <option value={0}>Self (Canale stesso)</option>
+              <option value={0}>{tr("Self (Canale stesso)")}</option>
               {channels.map((c) => (
                 <option key={c.id} value={c.index}>
                   CH {String(c.index).padStart(2, '0')} · {c.name || `CH ${c.index}`}
@@ -371,26 +370,26 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
               ))}
               {buses.map((b) => (
                 <option key={b.id} value={16 + b.index}>
-                  Bus {b.index} · {b.name}
+                  {tr("Bus")} {b.index} · {b.name}
                 </option>
               ))}
             </select>
             <button
               type="button"
-              onClick={() => onChange('gate.filterOn', !gate.filterOn, 'Gate Key Filter')}
+              onClick={() => onChange('gate.filterOn', !gate.filterOn, tr("Gate Key Filter"))}
               className={`h-7 px-2.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
                 gate.filterOn
                   ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
                   : 'bg-[#121827] text-slate-400 border-white/10'
               }`}
             >
-              Filtro {gate.filterOn ? 'ON' : 'OFF'}
+              {tr("Filtro")} {gate.filterOn ? 'ON' : 'OFF'}
             </button>
             {gate.filterOn && (
               <>
                 <select
                   value={gate.filterType ?? 4}
-                  onChange={(e) => onChange('gate.filterType', Number(e.target.value), 'Gate SC Type')}
+                  onChange={(e) => onChange('gate.filterType', Number(e.target.value), tr("Gate SC Type"))}
                   className="h-7 px-1.5 rounded-lg bg-[#080b12] border border-white/10 text-[11px] text-emerald-300"
                 >
                   {SC_FILTER_TYPES.map((t, i) => (
@@ -405,7 +404,7 @@ export const DynamicsCanvas: React.FC<DynamicsCanvasProps> = ({
                   max={1}
                   step={0.01}
                   value={gate.filterFreq ?? 0.5}
-                  onChange={(e) => onChange('gate.filterFreq', parseFloat(e.target.value), 'Gate SC Freq')}
+                  onChange={(e) => onChange('gate.filterFreq', parseFloat(e.target.value), tr("Gate SC Freq"))}
                   className="w-24 accent-emerald-400"
                 />
                 <span className="font-mono-num text-[10px] text-emerald-300">

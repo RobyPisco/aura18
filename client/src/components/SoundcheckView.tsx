@@ -5,8 +5,7 @@ import {
   type MixerState,
   eqFreqNormToHz,
   formatHz,
-  gainNormToDb,
-} from '@aura18/shared';
+  gainNormToDb, tr } from '@aura18/shared';
 import { Wand2, Zap, ShieldAlert, Radio, Volume2, VolumeX, Sparkles } from 'lucide-react';
 import { ChannelIcon } from './ChannelIcon';
 
@@ -137,10 +136,10 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
               <div>
                 <h2 className="text-sm font-bold text-white flex items-center gap-2">
                   <Zap className="w-4 h-4 text-amber-400" />
-                  Auto-Gain Assistito (Headroom -12 dBFS)
+                  {tr("Auto-Gain Assistito (Headroom -12 dBFS)")}
                 </h2>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Misura i picchi live e porta il preamp al livello ottimale senza clippare. Sempre annullabile con Undo.
+                  {tr("Misura i picchi live e porta il preamp al livello ottimale senza clippare. Sempre annullabile con Undo.")}
                 </p>
               </div>
             </div>
@@ -150,22 +149,22 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                 type="button"
                 onClick={() => {
                   onRunAutoGain(state.channels.map((c) => c.id), 0.72);
-                  showToast('Auto-Gain eseguito su tutti i canali con segnale attivo');
+                  showToast(tr("Auto-Gain eseguito su tutti i canali con segnale attivo"));
                 }}
                 className="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold cursor-pointer"
               >
-                Auto-Gain Tutta la Band
+                {tr("Auto-Gain Tutta la Band")}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   const lbl = selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}`;
                   onRunAutoGain([selectedCh.id], 0.72);
-                  showToast(`Auto-Gain eseguito su ${lbl}`);
+                  showToast(tr("Auto-Gain eseguito su {lbl}", { lbl }));
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#141b2a] hover:bg-[#1c263b] border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer"
               >
-                Solo {selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}`} ({gainNormToDb(selectedCh.preamp?.gain ?? 0).toFixed(0)} dB)
+                Solo {selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}`} ({gainNormToDb(selectedCh.preamp?.gain ?? 0).toFixed(0)} {tr("dB)")}
               </button>
             </div>
           </div>
@@ -174,7 +173,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
           <div className="console-panel rounded-2xl p-4 flex flex-col gap-3">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-cyan-400" />
-              Automazioni Live (Automix &amp; Reazioni alla Musica)
+              {tr("Automazioni Live (Automix & Reazioni alla Musica)")}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -187,13 +186,13 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                 }`}
               >
                 <div className="text-xs font-bold flex items-center justify-between">
-                  Automix Bilanciamento
+                  {tr("Automix Bilanciamento")}
                   <span className={`px-1.5 py-0.5 rounded text-[9px] ${state.automixOn ? 'bg-cyan-400 text-slate-950' : 'bg-white/10'}`}>
                     {state.automixOn ? 'ATTIVO' : 'OFF'}
                   </span>
                 </div>
                 <p className="text-[10px] opacity-80 mt-1">
-                  Mantiene il bilanciamento fader attenuando delicatamente i picchi prolungati.
+                  {tr("Mantiene il bilanciamento fader attenuando delicatamente i picchi prolungati.")}
                 </p>
               </button>
 
@@ -207,13 +206,13 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                 }`}
               >
                 <div className="text-xs font-bold flex items-center justify-between">
-                  Auto-FX Annunci
+                  {tr("Auto-FX Annunci")}
                   <span className={`px-1.5 py-0.5 rounded text-[9px] ${state.autoFxSpeechOn ? 'bg-emerald-400 text-slate-950' : 'bg-white/10'}`}>
                     {state.autoFxDuckingActive ? 'DUCKING' : state.autoFxSpeechOn ? 'ATTIVO' : 'OFF'}
                   </span>
                 </div>
                 <p className="text-[10px] opacity-80 mt-1">
-                  Spegne automaticamente riverberi/delay quando parli tra un brano e l&apos;altro.
+                  {tr("Spegne automaticamente riverberi/delay quando parli tra un brano e l'altro.")}
                 </p>
               </button>
             </div>
@@ -226,23 +225,23 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Radio className="w-4 h-4 text-cyan-400" />
-                Automix Hardware DSP Nativo XR18 (Gain-Sharing Dugan Gruppi X &amp; Y)
+                {tr("Automix Hardware DSP Nativo XR18 (Gain-Sharing Dugan Gruppi X & Y)")}
               </h2>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Gira direttamente sul chip DSP interno dell&apos;XR18 a latenza zero (`/ch/01..16/automix/group` &amp; `/meters/7`): perfetto per più microfoni voce o parlato aperti insieme.
+                {tr("Gira direttamente sul chip DSP interno dell'XR18 a latenza zero (`/ch/01..16/automix/group` & `/meters/7`): perfetto per più microfoni voce o parlato aperti insieme.")}
               </p>
             </div>
             <button
               type="button"
               onClick={() => {
                 state.channels.forEach((ch) => {
-                  if (ch.automixGroup) onChangeParam(ch.id, 'automixGroup', 0, 'Automix Off');
+                  if (ch.automixGroup) onChangeParam(ch.id, 'automixGroup', 0, tr("Automix Off"));
                 });
-                showToast('Gruppi Automix X/Y azzerati');
+                showToast(tr("Gruppi Automix X/Y azzerati"));
               }}
               className="px-3 py-1 rounded-lg bg-[#141b2b] hover:bg-[#1c263c] border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer"
             >
-              Spegni Tutti X/Y
+              {tr("Spegni Tutti X/Y")}
             </button>
           </div>
 
@@ -277,7 +276,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                         key={gVal}
                         type="button"
                         onClick={() =>
-                          onChangeParam(ch.id, 'automixGroup', gVal, `${ch.name} Automix`)
+                          onChangeParam(ch.id, 'automixGroup', gVal, tr("{name} Automix", { name: ch.name }))
                         }
                         className={`h-6 rounded text-[9px] font-extrabold border cursor-pointer ${
                           grp === gVal
@@ -307,7 +306,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                             ch.id,
                             'automixWeight',
                             parseFloat(e.target.value),
-                            `${ch.name} Automix Weight`,
+                            tr("{name} Automix Weight", { name: ch.name }),
                           )
                         }
                         className="flex-1 min-w-0 w-full h-1 accent-cyan-400"
@@ -331,17 +330,17 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-red-400" />
-                Caccia al Larsen (Feedback Killer)
+                {tr("Caccia al Larsen (Feedback Killer)")}
               </h2>
               <select
                 value={feedbackTarget}
                 onChange={(e) => setFeedbackTarget(e.target.value)}
                 className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-cyan-300 font-semibold"
               >
-                <option value="lr">Applica su MAIN LR</option>
+                <option value="lr">{tr("Applica su MAIN LR")}</option>
                 {state.buses.map((b) => (
                   <option key={b.id} value={b.id}>
-                    Applica su Bus {b.index} ({b.name})
+                    {tr("Applica su Bus")} {b.index} ({b.name})
                   </option>
                 ))}
               </select>
@@ -349,7 +348,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
 
             {suspectedPeaks.length === 0 ? (
               <div className="py-5 text-center text-xs text-slate-500 bg-[#080b12] rounded-xl border border-white/[0.06]">
-                Nessun fischio/risonanza stretta rilevata sullo spettro live.
+                {tr("Nessun fischio/risonanza stretta rilevata sullo spettro live.")}
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
@@ -362,17 +361,17 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                       <div className="text-sm font-mono-num font-bold text-red-300">
                         {formatHz(pk.hz)} Hz
                       </div>
-                      <div className="text-[10px] text-slate-400">Picco stretto</div>
+                      <div className="text-[10px] text-slate-400">{tr("Picco stretto")}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => {
                         onApplyFeedbackNotch(feedbackTarget, pk.hz, -6);
-                        showToast(`Notch -6 dB applicato a ${formatHz(pk.hz)} Hz su ${feedbackTarget.toUpperCase()}`);
+                        showToast(tr("Notch -6 dB applicato a {v0} Hz su {v1}", { v0: formatHz(pk.hz), v1: feedbackTarget.toUpperCase() }));
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold cursor-pointer"
                     >
-                      Notch -6dB
+                      {tr("Notch -6dB")}
                     </button>
                   </div>
                 ))}
@@ -384,10 +383,10 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
           <div className="console-panel rounded-2xl p-4 flex flex-col gap-3">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Radio className="w-4 h-4 text-pink-400" />
-              Calibrazione PA — Generatore Rumore Rosa
+              {tr("Calibrazione PA — Generatore Rumore Rosa")}
             </h2>
             <p className="text-[11px] text-slate-400">
-              Invia rumore rosa dall&apos;uscita audio del PC verso l&apos;impianto per controllare la risposta della sala nell&apos;Analizzatore e regolare l&apos;EQ del Main LR.
+              {tr("Invia rumore rosa dall'uscita audio del PC verso l'impianto per controllare la risposta della sala nell'Analizzatore e regolare l'EQ del Main LR.")}
             </p>
             <div className="flex items-center gap-3 mt-1">
               <button
@@ -400,10 +399,10 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                 }`}
               >
                 {pinkNoiseOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                {pinkNoiseOn ? 'Ferma Rumore Rosa' : 'Avvia Rumore Rosa'}
+                {pinkNoiseOn ? tr("Ferma Rumore Rosa") : tr("Avvia Rumore Rosa")}
               </button>
               <div className="flex-1 flex items-center gap-2 bg-[#080b12] px-3 py-2 rounded-xl border border-white/10">
-                <span className="text-[11px] text-slate-400">Livello</span>
+                <span className="text-[11px] text-slate-400">{tr("Livello")}</span>
                 <input
                   type="range"
                   min={0.02}
@@ -426,10 +425,10 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Wand2 className="w-4 h-4 text-cyan-400" />
-              Preset Suono XR18 per Strumento (HPF + EQ + Gate + Comp)
+              {tr("Preset Suono XR18 per Strumento (HPF + EQ + Gate + Comp)")}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400">Canale target:</span>
+              <span className="text-xs text-slate-400">{tr("Canale target:")}</span>
               <select
                 value={selectedChId}
                 onChange={(e) => setSelectedChId(e.target.value)}
@@ -458,7 +457,7 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                     : 'bg-[#0b0f18] text-slate-400 border-white/10'
                 }`}
               >
-                {cat}
+                {tr(cat)}
               </button>
             ))}
           </div>
@@ -475,23 +474,23 @@ export const SoundcheckView: React.FC<SoundcheckViewProps> = ({
                       <span className="text-cyan-400">
                         <ChannelIcon icon={p.icon} className="w-4 h-4" />
                       </span>
-                      {p.name}
+                      {tr(p.name)}
                     </span>
                     <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/5 text-slate-400">
-                      {p.category}
+                      {tr(p.category)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">{p.description}</p>
+                  <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">{tr(p.description)}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
                     onApplyPreset(selectedCh.id, p.id);
-                    showToast(`Preset "${p.name}" applicato su ${selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}`}`);
+                    showToast(tr("Preset \"{name}\" applicato su {v1}", { name: tr(p.name), v1: selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}` }));
                   }}
                   className="w-full py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  Applica su {selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}`}
+                  {tr("Applica su")} {selectedCh.name?.trim() || `CH ${String(selectedCh.index).padStart(2, '0')}`}
                 </button>
               </div>
             ))}

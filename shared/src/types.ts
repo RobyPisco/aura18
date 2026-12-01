@@ -1,3 +1,4 @@
+import type { Txt } from './i18n/index.js';
 import type { ChannelIconId } from './fxCatalog.js';
 
 export type StripKind = 'ch' | 'aux' | 'fxrtn' | 'bus' | 'dca' | 'lr';
@@ -556,11 +557,12 @@ export interface AiChangeProposal {
   stripName: string;
   path: string;
   value: number | boolean;
-  humanSummary: string;
+  /** Shown translated (tr) */
+  humanSummary: Txt;
 }
 
 export interface AiSuggestionResponse {
-  explanation: string;
+  explanation: Txt;
   changes: AiChangeProposal[];
 }
 
@@ -690,9 +692,9 @@ export interface BackingState {
   positionSec: number;
   /** Server time when positionSec was measured (apps interpolate from it) */
   measuredAt: number;
-  message: string | null;
-  /** Problems to fix before playing (e.g. click going to the PA) */
-  warnings: string[];
+  message: Txt | null;
+  /** Problems to fix before playing (e.g. click going to the PA); shown translated */
+  warnings: Txt[];
   /** songId -> which stems are in the backing folder */
   library: Record<string, { base: boolean; click: boolean; cue: boolean }>;
   /** WAV files whose title matches no song */

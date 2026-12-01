@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Sparkles, Send, Check, Settings2, KeyRound } from 'lucide-react';
 import type { AiChangeProposal, AiSuggestionResponse } from '@aura18/shared';
 
+import { tr, getLang } from '@aura18/shared';
 interface AiAssistantModalProps {
   open: boolean;
   onClose: () => void;
@@ -9,10 +10,10 @@ interface AiAssistantModalProps {
 }
 
 const QUICK_PROMPTS = [
-  'La voce principale suona troppo sottile',
-  'Il basso impasta la cassa, pulisci le basse',
-  'Più tastiere e voce nel monitor Bus 1',
-  'Valuta tutto il mix attuale e suggerisci migliorie',
+  tr('La voce principale suona troppo sottile'),
+  tr('Il basso impasta la cassa, pulisci le basse'),
+  tr('Più tastiere e voce nel monitor Bus 1'),
+  tr('Valuta tutto il mix attuale e suggerisci migliorie'),
 ];
 
 export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
@@ -50,13 +51,13 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
       const r = await fetch('/api/ai/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: text }),
+        body: JSON.stringify({ prompt: text, lang: getLang() }),
       });
       const d = (await r.json()) as AiSuggestionResponse;
       setResult(d);
     } catch {
       setResult({
-        explanation: 'Errore di comunicazione col server locale AURA 18.',
+        explanation: tr("Errore di comunicazione col server locale AURA 18."),
         changes: [],
       });
     } finally {
@@ -87,9 +88,9 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-5 h-5 text-cyan-400" />
             <div>
-              <h2 className="text-base font-bold text-white">Assistente Fonico IA (Gemini)</h2>
+              <h2 className="text-base font-bold text-white">{tr("Assistente Fonico IA (Gemini)")}</h2>
               <div className="text-[10px] text-slate-400">
-                {hasKey ? `Attivo (${model})` : 'Modalità Diagnostica Offline · Inserisci API Key per Gemini'}
+                {hasKey ? tr("Attivo ({model})", { model }) : tr("Modalità Diagnostica Offline · Inserisci API Key per Gemini")}
               </div>
             </div>
           </div>
@@ -99,7 +100,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               onClick={() => setConfigOpen((v) => !v)}
               className="px-2.5 py-1.5 rounded-lg bg-[#161d2e] text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
-              <Settings2 className="w-3.5 h-3.5" /> API Key
+              <Settings2 className="w-3.5 h-3.5" /> {tr("API Key")}
             </button>
             <button
               type="button"
@@ -119,14 +120,14 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
             >
               <div className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5" />
-                Configurazione Google Gemini API (salvata solo in locale)
+                {tr("Configurazione Google Gemini API (salvata solo in locale)")}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="password"
                   value={apiKeyDraft}
                   onChange={(e) => setApiKeyDraft(e.target.value)}
-                  placeholder={hasKey ? 'Chiave già salvata (scrivi per sostituire)' : 'Incolla GEMINI_API_KEY...'}
+                  placeholder={hasKey ? tr("Chiave già salvata (scrivi per sostituire)") : tr("Incolla GEMINI_API_KEY...")}
                   className="sm:col-span-2 h-9 px-3 rounded-lg bg-[#060910] border border-white/15 text-xs text-white"
                 />
                 <select
@@ -134,19 +135,19 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                   onChange={(e) => setModel(e.target.value)}
                   className="h-9 px-2 rounded-lg bg-[#060910] border border-white/15 text-xs text-slate-200"
                 >
-                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (Consigliato)</option>
+                  <option value="gemini-4-hydrogen">{tr("gemini-4-hydrogen (Consigliato)")}</option>
                   <option value="gemini-4-argon">gemini-4-argon</option>
-                  <option value="gemini-4-carbon">gemini-4-carbon (Max Reasoning)</option>
-                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra Rapido)</option>
+                  <option value="gemini-4-carbon">{tr("gemini-4-carbon (Max Reasoning)")}</option>
+                  <option value="gemini-3.5-flash-lite">{tr("gemini-3.5-flash-lite (Ultra Rapido)")}</option>
                 </select>
               </div>
               <div className="flex justify-between items-center text-[10px] text-slate-400">
-                <span>Vengono inviati solo metadati/livelli dei canali, mai l&apos;audio.</span>
+                <span>{tr("Vengono inviati solo metadati/livelli dei canali, mai l'audio.")}</span>
                 <button
                   type="submit"
                   className="px-3 py-1 rounded-lg bg-cyan-600 text-white text-xs font-bold cursor-pointer"
                 >
-                  Salva
+                  {tr("Salva")}
                 </button>
               </div>
             </form>
@@ -181,7 +182,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Descrivi cosa vuoi ottenere (es. 'più punta sulla cassa', 'voce meno scatolata')..."
+              placeholder={tr("Descrivi cosa vuoi ottenere (es. 'più punta sulla cassa', 'voce meno scatolata')...")}
               className="flex-1 h-10 px-3.5 rounded-xl bg-[#070a10] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400"
             />
             <button
@@ -190,7 +191,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
               className="px-4 h-10 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              {loading ? 'Analisi…' : 'Chiedi'}
+              {loading ? tr("Analisi…") : tr("Chiedi")}
             </button>
           </form>
 
@@ -198,20 +199,20 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
           {result && (
             <div className="p-4 rounded-2xl bg-[#090d16] border border-white/10 flex flex-col gap-3">
               <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
-                {result.explanation}
+                {tr(result.explanation)}
               </p>
 
               {result.changes.length > 0 && (
                 <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">
                   <div className="text-[11px] font-bold text-cyan-300">
-                    Modifiche proposte ({result.changes.length}) — applicate solo dopo tua conferma:
+                    {tr("Modifiche proposte (")}{result.changes.length}{tr(") — applicate solo dopo tua conferma:")}
                   </div>
                   {result.changes.map((ch, idx) => (
                     <div
                       key={idx}
                       className="px-3 py-1.5 rounded-lg bg-[#111726] border border-white/[0.07] text-xs text-slate-200 font-mono-num"
                     >
-                      • {ch.humanSummary}
+                      • {tr(ch.humanSummary)}
                     </div>
                   ))}
 
@@ -230,7 +231,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                       }`}
                     >
                       <Check className="w-4 h-4" />
-                      {applied ? 'Modifiche Applicate (Annullabili con Undo)' : 'Esegui sul Mixer XR18'}
+                      {applied ? tr("Modifiche Applicate (Annullabili con Undo)") : tr("Esegui sul Mixer XR18")}
                     </button>
                   </div>
                 </div>

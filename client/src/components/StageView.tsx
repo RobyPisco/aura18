@@ -6,8 +6,7 @@ import {
   type ShowState,
   type SnapshotSummary,
   type Song,
-  type StageLiveSync,
-} from '@aura18/shared';
+  type StageLiveSync, tr } from '@aura18/shared';
 import {
   ListMusic,
   BookOpen,
@@ -36,12 +35,12 @@ import { TeleprompterView } from './TeleprompterView';
 type StageSubTab = 'setlist' | 'stand' | 'prompter' | 'metronome';
 
 const QUICK_STAGE_CUES: Array<{ label: string; color: 'amber' | 'cyan' | 'emerald' | 'rose' }> = [
-  { label: 'RITORNELLO ×2!', color: 'amber' },
+  { label: tr("RITORNELLO ×2!"), color: 'amber' },
   { label: 'ULTIMO GIRO & FINE', color: 'rose' },
-  { label: 'ALLUNGA ASSOLO!', color: 'cyan' },
-  { label: 'TAGLIA STROFA → RIT.', color: 'amber' },
-  { label: 'PIANO / DINAMICA GIÙ', color: 'emerald' },
-  { label: 'PRONTI PER IL BIS!', color: 'cyan' },
+  { label: tr("ALLUNGA ASSOLO!"), color: 'cyan' },
+  { label: tr("TAGLIA STROFA → RIT."), color: 'amber' },
+  { label: tr("PIANO / DINAMICA GIÙ"), color: 'emerald' },
+  { label: tr("PRONTI PER IL BIS!"), color: 'cyan' },
 ];
 
 interface StageViewProps {
@@ -162,7 +161,7 @@ export const StageView: React.FC<StageViewProps> = ({
 
   /** Upload a song's PDF as a file (never embedded in the setlist again) */
   const uploadPdf = async (songId: string, file: File): Promise<boolean> => {
-    setPdfMessage('Caricamento del PDF…');
+    setPdfMessage(tr("Caricamento del PDF…"));
     try {
       const r = await fetch(`/api/show/songs/${songId}/pdf`, {
         method: 'PUT',
@@ -171,15 +170,15 @@ export const StageView: React.FC<StageViewProps> = ({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setPdfMessage(d.error ?? 'Caricamento del PDF non riuscito.');
+        setPdfMessage(d.error ? tr(d.error) : tr("Caricamento del PDF non riuscito."));
         return false;
       }
       if (d.show) onRefreshShow(d.show);
       if (d.song) setEditingSong((cur) => (cur && cur.id === songId ? { ...cur, pdfVersion: d.song.pdfVersion } : cur));
-      setPdfMessage('PDF caricato.');
+      setPdfMessage(tr("PDF caricato."));
       return true;
     } catch {
-      setPdfMessage('Server non raggiungibile: PDF non caricato.');
+      setPdfMessage(tr("Server non raggiungibile: PDF non caricato."));
       return false;
     }
   };
@@ -189,11 +188,11 @@ export const StageView: React.FC<StageViewProps> = ({
     const d = await r.json().catch(() => ({}));
     if (d.show) onRefreshShow(d.show);
     setEditingSong((cur) => (cur && cur.id === songId ? { ...cur, pdfVersion: undefined } : cur));
-    setPdfMessage('PDF rimosso.');
+    setPdfMessage(tr("PDF rimosso."));
   };
 
   const deleteSong = async (id: string) => {
-    if (!window.confirm('Eliminare questo brano dal repertorio?')) return;
+    if (!window.confirm(tr("Eliminare questo brano dal repertorio?"))) return;
     const r = await fetch(`/api/show/songs/${id}`, { method: 'DELETE' });
     const d = await r.json();
     if (d.show) onRefreshShow(d.show);
@@ -217,7 +216,7 @@ export const StageView: React.FC<StageViewProps> = ({
     if (editingSong.id) void uploadPdf(editingSong.id, file);
     else {
       setPendingPdf(file);
-      setPdfMessage(`“${file.name}” verrà caricato quando salvi il brano.`);
+      setPdfMessage(tr("“{name}” verrà caricato quando salvi il brano.", { name: file.name }));
     }
   };
 
@@ -241,10 +240,10 @@ export const StageView: React.FC<StageViewProps> = ({
         <div className="flex items-center gap-1 sm:gap-1.5">
           {(
             [
-              ['setlist', 'Scaletta', ListMusic],
-              ['stand', 'Leggio', BookOpen],
-              ['prompter', 'Gobbo', ScrollText],
-              ['metronome', 'Metro', Timer],
+              ['setlist', tr('Scaletta'), ListMusic],
+              ['stand', tr('Leggio'), BookOpen],
+              ['prompter', tr('Gobbo'), ScrollText],
+              ['metronome', tr('Metro'), Timer],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -285,10 +284,10 @@ export const StageView: React.FC<StageViewProps> = ({
                   ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
                   : 'bg-[#121724] text-slate-400 border-white/10'
             }`}
-            title="Cicla tra: Regia Leader (guida gli altri tablet), Segui Leader (sincronizzato) o Libero"
+            title={tr("Cicla tra: Regia Leader (guida gli altri tablet), Segui Leader (sincronizzato) o Libero")}
           >
             <Radio className="w-3.5 h-3.5" />
-            {isLeader ? 'Regia Leader' : followLeader ? 'Segui Leader' : 'Sync Off'}
+            {isLeader ? tr("Regia Leader") : followLeader ? tr("Segui Leader") : tr("Sync Off")}
           </button>
 
           {/* Silent Visual BPM Flash Toggle */}
@@ -304,10 +303,10 @@ export const StageView: React.FC<StageViewProps> = ({
                 ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.3)]'
                 : 'bg-[#121724] text-slate-400 border-white/10 hover:text-white'
             }`}
-            title="Lampeggio visivo silenzioso del BPM sul leggio"
+            title={tr("Lampeggio visivo silenzioso del BPM sul leggio")}
           >
             <Zap className="w-3.5 h-3.5" />
-            BPM Flash
+            {tr("BPM Flash")}
           </button>
 
           {/* Silent Stage Cue Flash Message Launcher */}
@@ -317,20 +316,20 @@ export const StageView: React.FC<StageViewProps> = ({
                 type="button"
                 onClick={() => setCueMenuOpen((v) => !v)}
                 className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                title="Invia un avviso gigante silenzioso di 4 secondi a tutti gli schermi della band"
+                title={tr("Invia un avviso gigante silenzioso di 4 secondi a tutti gli schermi della band")}
               >
                 <MessageSquareWarning className="w-3.5 h-3.5 text-rose-400" />
-                <span className="hidden sm:inline">Avviso Band</span>
+                <span className="hidden sm:inline">{tr("Avviso Band")}</span>
               </button>
 
               {cueMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setCueMenuOpen(false)} />
                   <div className="absolute right-0 top-9 z-50 w-72 rounded-2xl bg-[#111728] border border-white/15 shadow-2xl p-3 flex flex-col gap-2">
-                    <div className="text-xs font-bold text-white">Messaggio a tutti gli schermi della band</div>
+                    <div className="text-xs font-bold text-white">{tr("Messaggio a tutti gli schermi della band")}</div>
                     <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
                       <input type="checkbox" checked={cueSpeak} onChange={(e) => setCueSpeak(e.target.checked)} className="w-4 h-4 accent-amber-400" />
-                      Dillo anche in cuffia (canale 5)
+                      {tr("Dillo anche in cuffia (canale 5)")}
                     </label>
                     <div className="grid grid-cols-1 gap-1.5">
                       {QUICK_STAGE_CUES.map((c) => (
@@ -361,7 +360,7 @@ export const StageView: React.FC<StageViewProps> = ({
                         type="text"
                         value={customCueText}
                         onChange={(e) => setCustomCueText(e.target.value)}
-                        placeholder="Messaggio libero..."
+                        placeholder={tr("Messaggio libero...")}
                         className="flex-1 h-8 px-2.5 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                       />
                       <button
@@ -461,7 +460,7 @@ export const StageView: React.FC<StageViewProps> = ({
                 <form onSubmit={saveSong} className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-white">
-                      {editingSong.id ? 'Modifica Brano' : 'Nuovo Brano nel Repertorio'}
+                      {editingSong.id ? tr("Modifica Brano") : tr("Nuovo Brano nel Repertorio")}
                     </h3>
                     <button
                       type="button"
@@ -472,7 +471,7 @@ export const StageView: React.FC<StageViewProps> = ({
                       }}
                       className="text-xs text-slate-400 hover:text-white cursor-pointer"
                     >
-                      Annulla
+                      {tr("Annulla")}
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -480,13 +479,13 @@ export const StageView: React.FC<StageViewProps> = ({
                       required
                       value={editingSong.title ?? ''}
                       onChange={(e) => setEditingSong({ ...editingSong, title: e.target.value })}
-                      placeholder="Titolo brano"
+                      placeholder={tr("Titolo brano")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                     <input
                       value={editingSong.artist ?? ''}
                       onChange={(e) => setEditingSong({ ...editingSong, artist: e.target.value })}
-                      placeholder="Artista"
+                      placeholder={tr("Artista")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                   </div>
@@ -494,7 +493,7 @@ export const StageView: React.FC<StageViewProps> = ({
                     <input
                       value={editingSong.key ?? 'C'}
                       onChange={(e) => setEditingSong({ ...editingSong, key: e.target.value })}
-                      placeholder="Tonalità (es. Am)"
+                      placeholder={tr("Tonalità (es. Am)")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs font-mono-num text-white"
                     />
                     <input
@@ -507,12 +506,12 @@ export const StageView: React.FC<StageViewProps> = ({
                     <input
                       value={editingSong.timeSig ?? '4/4'}
                       onChange={(e) => setEditingSong({ ...editingSong, timeSig: e.target.value })}
-                      placeholder="Metro (4/4)"
+                      placeholder={tr("Metro (4/4)")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs font-mono-num text-white"
                     />
                   </div>
                   <label className="flex items-center gap-2 text-[11px] text-slate-400">
-                    Durata (min:sec)
+                    {tr("Durata (min:sec)")}
                     <input
                       key={editingSong.id ?? 'new'}
                       defaultValue={formatDuration(editingSong.durationSec ?? 210)}
@@ -525,11 +524,11 @@ export const StageView: React.FC<StageViewProps> = ({
                       inputMode="numeric"
                       className="h-9 w-20 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs font-mono-num text-white"
                     />
-                    <span>serve al gobbo e al totale della scaletta</span>
+                    <span>{tr("serve al gobbo e al totale della scaletta")}</span>
                   </label>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                     <span>
-                      Basi:{' '}
+                      {tr("Basi:")}{' '}
                       {(['base', 'click', 'cue'] as const).map((r) => {
                         const ok = editingSong.id ? backing?.library[editingSong.id]?.[r] : false;
                         return (
@@ -546,52 +545,52 @@ export const StageView: React.FC<StageViewProps> = ({
                         onChange={(e) => setEditingSong({ ...editingSong, continueToNext: e.target.checked })}
                         className="w-4 h-4 accent-cyan-400"
                       />
-                      Alla fine continua col brano successivo (medley)
+                      {tr("Alla fine continua col brano successivo (medley)")}
                     </label>
                   </div>
                   <label className="flex flex-col gap-1 text-[11px] text-slate-400">
-                    In cuffia prima di questo brano si dirà anche (facoltativo)
+                    {tr("In cuffia prima di questo brano si dirà anche (facoltativo)")}
                     <input
                       value={editingSong.introAnnouncement ?? ''}
                       onChange={(e) => setEditingSong({ ...editingSong, introAnnouncement: e.target.value })}
-                      placeholder="es. Finale allungato, chiudiamo sul cenno"
+                      placeholder={tr("es. Finale allungato, chiudiamo sul cenno")}
                       maxLength={200}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                     <span className="text-slate-500">
-                      La voce dirà: “{nextSongText({ title: editingSong.title || 'Titolo', key: editingSong.key ?? '', whoStarts: editingSong.whoStarts, introAnnouncement: editingSong.introAnnouncement } as Song)}”
+                      {tr("La voce dirà: “")}{nextSongText({ title: editingSong.title || tr("Titolo"), key: editingSong.key ?? '', whoStarts: editingSong.whoStarts, introAnnouncement: editingSong.introAnnouncement } as Song)}”
                     </span>
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     <input
                       value={editingSong.startNote ?? ''}
                       onChange={(e) => setEditingSong({ ...editingSong, startNote: e.target.value })}
-                      placeholder="Nota iniziale (es. B3)"
+                      placeholder={tr("Nota iniziale (es. B3)")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                     <input
                       value={editingSong.whoStarts ?? ''}
                       onChange={(e) => setEditingSong({ ...editingSong, whoStarts: e.target.value })}
-                      placeholder="Chi inizia (es. Piano)"
+                      placeholder={tr("Chi inizia (es. Piano)")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                     <input
                       value={editingSong.countIn ?? ''}
                       onChange={(e) => setEditingSong({ ...editingSong, countIn: e.target.value })}
-                      placeholder="Conteggio (1-2-3-4)"
+                      placeholder={tr("Conteggio (1-2-3-4)")}
                       className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                   </div>
                   <input
                     value={editingSong.notes ?? ''}
                     onChange={(e) => setEditingSong({ ...editingSong, notes: e.target.value })}
-                    placeholder="Note di palco (es. Entra batteria al 2° ritornello...)"
+                    placeholder={tr("Note di palco (es. Entra batteria al 2° ritornello...)")}
                     className="h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                   />
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-[#080b12] p-2.5 rounded-xl border border-white/10">
                     <div>
-                      <label className="text-[10px] text-slate-400 block mb-1">Snapshot XR18</label>
+                      <label className="text-[10px] text-slate-400 block mb-1">{tr("Snapshot XR18")}</label>
                       <select
                         value={editingSong.snapshotId ?? ''}
                         onChange={(e) =>
@@ -599,7 +598,7 @@ export const StageView: React.FC<StageViewProps> = ({
                         }
                         className="w-full h-8 px-2 rounded-lg bg-[#0f1522] border border-white/10 text-xs text-slate-200"
                       >
-                        <option value="">Nessuno snapshot</option>
+                        <option value="">{tr("Nessuno snapshot")}</option>
                         {snapshots.map((sn) => (
                           <option key={sn.id} value={sn.id}>
                             {sn.name}
@@ -608,7 +607,7 @@ export const StageView: React.FC<StageViewProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-400 block mb-1">Banco Campionatore</label>
+                      <label className="text-[10px] text-slate-400 block mb-1">{tr("Banco Campionatore")}</label>
                       <select
                         value={editingSong.samplerBankId ?? ''}
                         onChange={(e) =>
@@ -616,7 +615,7 @@ export const StageView: React.FC<StageViewProps> = ({
                         }
                         className="w-full h-8 px-2 rounded-lg bg-[#0f1522] border border-white/10 text-xs text-slate-200"
                       >
-                        <option value="">Non cambiare</option>
+                        <option value="">{tr("Non cambiare")}</option>
                         {samplerBanks.map((bk) => (
                           <option key={bk.id} value={bk.id}>
                             {bk.name}
@@ -637,7 +636,7 @@ export const StageView: React.FC<StageViewProps> = ({
                         }`}
                       >
                         {editingSong.syncDelayBpm && <Check className="w-3.5 h-3.5" />}
-                        Sync Delay BPM
+                        {tr("Sync Delay BPM")}
                       </button>
                     </div>
                   </div>
@@ -645,7 +644,7 @@ export const StageView: React.FC<StageViewProps> = ({
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <label className="text-[11px] text-slate-400">
-                        Testo &amp; Accordi ([Am] [G] · **grassetto** · ((regia)))
+                        {tr("Testo & Accordi ([Am] [G] · **grassetto** · ((regia)))")}
                       </label>
                       <div className="flex items-center gap-3">
                         <button
@@ -655,14 +654,14 @@ export const StageView: React.FC<StageViewProps> = ({
                             setEditingSong({ ...editingSong, lyricsChords: converted });
                           }}
                           className="text-[11px] text-amber-300 hover:text-amber-200 font-bold flex items-center gap-1 cursor-pointer"
-                          title="Hai incollato accordi sopra le parole stile Ultimate Guitar? Clicca per trasformarli in [Accordi] trasponibili!"
+                          title={tr("Hai incollato accordi sopra le parole stile Ultimate Guitar? Clicca per trasformarli in [Accordi] trasponibili!")}
                         >
                           <Wand2 className="w-3 h-3" />
-                          Converti Accordi sopra Testo → [ChordPro]
+                          {tr("Converti Accordi sopra Testo → [ChordPro]")}
                         </button>
                         <label className="text-[11px] text-cyan-400 hover:underline flex items-center gap-1 cursor-pointer">
                           <Upload className="w-3 h-3" />
-                          {editingSong.pdfVersion || pendingPdf ? 'Sostituisci PDF' : 'Allega PDF'}
+                          {editingSong.pdfVersion || pendingPdf ? tr("Sostituisci PDF") : tr("Allega PDF")}
                           <input type="file" accept="application/pdf" onChange={handlePdfUpload} className="hidden" />
                         </label>
                         {editingSong.id && editingSong.pdfVersion ? (
@@ -671,7 +670,7 @@ export const StageView: React.FC<StageViewProps> = ({
                             onClick={() => removePdf(editingSong.id!)}
                             className="text-[11px] text-slate-400 hover:text-red-400 cursor-pointer"
                           >
-                            Rimuovi PDF
+                            {tr("Rimuovi PDF")}
                           </button>
                         ) : null}
                       </div>
@@ -689,7 +688,7 @@ export const StageView: React.FC<StageViewProps> = ({
                     type="submit"
                     className="h-9 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer"
                   >
-                    Salva Brano
+                    {tr("Salva Brano")}
                   </button>
                 </form>
               ) : (
@@ -699,7 +698,7 @@ export const StageView: React.FC<StageViewProps> = ({
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Cerca nel repertorio…"
+                      placeholder={tr("Cerca nel repertorio…")}
                       className="flex-1 h-9 px-3 rounded-lg bg-[#070a10] border border-white/15 text-xs text-white"
                     />
                     <button
@@ -718,7 +717,7 @@ export const StageView: React.FC<StageViewProps> = ({
                       className="h-9 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Nuovo Brano
+                      {tr("Nuovo Brano")}
                     </button>
                   </div>
 
@@ -741,14 +740,14 @@ export const StageView: React.FC<StageViewProps> = ({
                             onClick={() => updateSetlistSongs([...(activeSetlist?.songIds ?? []), s.id])}
                             className="px-2 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold cursor-pointer"
                           >
-                            + Scaletta
+                            {tr("+ Scaletta")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingSong(s)}
                             className="px-2 py-1 rounded-lg bg-[#151c2c] text-slate-300 hover:text-white text-[10px] font-semibold cursor-pointer"
                           >
-                            Modifica
+                            {tr("Modifica")}
                           </button>
                           <button
                             type="button"

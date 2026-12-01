@@ -1,3 +1,4 @@
+import { tk, tx, type Lang } from '@aura18/shared';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -74,7 +75,7 @@ function isSameOrigin(origin: string | undefined, host: string | undefined): boo
 }
 app.use((req, res, next) => {
   if (!isSameOrigin(req.headers.origin, req.headers.host)) {
-    res.status(403).json({ error: 'Origine non consentita' });
+    res.status(403).json({ error: tk('Origine non consentita') });
     return;
   }
   next();
@@ -227,13 +228,13 @@ app.get('/api/auth/me', (req, res) => {
 app.post('/api/auth/join', (req, res) => {
   const { deviceId, name, pin } = req.body as { deviceId?: string; name?: string; pin?: string };
   if (!deviceId) {
-    res.status(400).json({ error: 'deviceId mancante' });
+    res.status(400).json({ error: tk('deviceId mancante') });
     return;
   }
   const ip = req.socket.remoteAddress ?? 'unknown';
   const lockedMs = joinLimiter.lockedForMs(ip);
   if (lockedMs > 0) {
-    res.status(429).json({ error: `Troppi PIN sbagliati. Riprova tra ${Math.ceil(lockedMs / 1000)} secondi.` });
+    res.status(429).json({ error: tx('Troppi PIN sbagliati. Riprova tra {s} secondi.', { s: Math.ceil(lockedMs / 1000) }) });
     return;
   }
   const session = readSession(req);
@@ -276,7 +277,7 @@ app.get('/api/devices', async (_req, res) => {
 app.patch('/api/devices/:id', (req, res) => {
   const updated = deviceStore.update(req.params.id, req.body);
   if (!updated) {
-    res.status(404).json({ error: 'Dispositivo non trovato' });
+    res.status(404).json({ error: tk('Dispositivo non trovato') });
     return;
   }
   broadcastDevices();
@@ -310,7 +311,7 @@ app.put('/api/show/songs/:id/annotations', (req, res) => {
   const { annotations } = req.body as { annotations?: unknown[] };
   const song = setlistStore.updateAnnotations(req.params.id, annotations as never);
   if (!song) {
-    res.status(404).json({ error: 'Brano non trovato' });
+    res.status(404).json({ error: tk('Brano non trovato') });
     return;
   }
   broadcast({ type: 'show_updated', show: setlistStore.getState() });
@@ -321,7 +322,7 @@ app.put('/api/show/songs/:id/annotations', (req, res) => {
 app.get('/api/show/songs/:id/pdf', (req, res) => {
   const file = setlistStore.pdfPath(req.params.id);
   if (!file) {
-    res.status(404).json({ error: 'Questo brano non ha un PDF' });
+    res.status(404).json({ error: tk('Questo brano non ha un PDF') });
     return;
   }
   res.setHeader('Content-Type', 'application/pdf');
@@ -342,7 +343,7 @@ app.put('/api/show/songs/:id/pdf', express.raw({ type: 'application/pdf', limit:
 app.delete('/api/show/songs/:id/pdf', (req, res) => {
   const song = setlistStore.removePdf(req.params.id);
   if (!song) {
-    res.status(404).json({ error: 'Brano non trovato' });
+    res.status(404).json({ error: tk('Brano non trovato') });
     return;
   }
   broadcast({ type: 'show_updated', show: setlistStore.getState() });
@@ -431,8 +432,9 @@ app.post('/api/ai/config', (req, res) => {
 });
 
 app.post('/api/ai/ask', async (req, res) => {
-  const { prompt } = req.body as { prompt?: string };
-  const result = await aiService.ask(engine.getState(), prompt ?? 'Valuta tutto il mix attuale');
+  const { prompt, lang } = req.body as { prompt?: string; lang?: string };
+  const language: Lang = lang === 'en' || lang === 'es' ? lang : 'it';
+  const result = await aiService.ask(engine.getState(), prompt ?? 'Valuta tutto il mix attuale', language);
   res.json(result);
 });
 
@@ -493,7 +495,7 @@ app.post('/api/snapshots', (req, res) => {
 app.post('/api/snapshots/:id/recall', (req, res) => {
   const snap = snapshotStore.get(req.params.id);
   if (!snap) {
-    res.status(404).json({ error: 'Snapshot non trovato' });
+    res.status(404).json({ error: tk('Snapshot non trovato') });
     return;
   }
   const scope: SnapshotScope = req.body?.scope ?? {
@@ -522,7 +524,7 @@ app.post('/api/profiles', (req, res) => {
   const { name } = req.body as { name?: string };
   const created = profileStore.create(String(name ?? ''), profileIO);
   if (!created) {
-    res.status(400).json({ error: 'Limite di 50 profili raggiunto: eliminane uno.' });
+    res.status(400).json({ error: tk('Limite di 50 profili raggiunto: eliminane uno.') });
     return;
   }
   res.status(201).json({ profile: created, profiles: profileStore.list() });
@@ -531,7 +533,7 @@ app.post('/api/profiles', (req, res) => {
 app.post('/api/profiles/:id/overwrite', (req, res) => {
   const updated = profileStore.overwrite(req.params.id, profileIO);
   if (!updated) {
-    res.status(404).json({ error: 'Profilo non trovato' });
+    res.status(404).json({ error: tk('Profilo non trovato') });
     return;
   }
   res.json({ profile: updated, profiles: profileStore.list() });
@@ -540,7 +542,7 @@ app.post('/api/profiles/:id/overwrite', (req, res) => {
 app.patch('/api/profiles/:id', (req, res) => {
   const updated = profileStore.rename(req.params.id, String((req.body as { name?: string }).name ?? ''));
   if (!updated) {
-    res.status(400).json({ error: 'Nome non valido o profilo non trovato' });
+    res.status(400).json({ error: tk('Nome non valido o profilo non trovato') });
     return;
   }
   res.json({ profile: updated, profiles: profileStore.list() });
@@ -554,7 +556,7 @@ app.post('/api/profiles/:id/load', (req, res) => {
     profileIO,
   );
   if (!done) {
-    res.status(404).json({ error: 'Profilo non trovato' });
+    res.status(404).json({ error: tk('Profilo non trovato') });
     return;
   }
   res.json({ ok: true, loaded: done });
@@ -575,7 +577,7 @@ app.get('/api/backup/export', (_req, res) => {
 app.post('/api/backup/import', (req, res) => {
   const payload = req.body as { state?: ReturnType<typeof engine.getState> };
   if (!payload?.state?.channels) {
-    res.status(400).json({ error: 'File di backup AURA 18 non valido' });
+    res.status(400).json({ error: tk('File di backup AURA 18 non valido') });
     return;
   }
   engine.applyState(payload.state);
@@ -594,7 +596,7 @@ app.get('/api/scn/export', (req, res) => {
 app.post('/api/scn/import', (req, res) => {
   const { scnText } = req.body as { scnText?: string };
   if (!scnText || typeof scnText !== 'string' || scnText.trim().length < 10) {
-    res.status(400).json({ error: 'Contenuto scena .scn vuoto o non valido' });
+    res.status(400).json({ error: tk('Contenuto scena .scn vuoto o non valido') });
     return;
   }
   const imported = importXr18Scn(scnText, engine.getState());
@@ -681,12 +683,12 @@ app.delete('/api/recorder/sessions/:id', (req, res) => {
 
 app.post('/api/recorder/sessions/:id/open-folder', (req, res) => {
   if (!isLocalAddress(req.socket.remoteAddress)) {
-    res.status(403).json({ error: 'Consentito solo sul PC principale' });
+    res.status(403).json({ error: tk('Consentito solo sul PC principale') });
     return;
   }
   const sess = recorderStore.getSession(req.params.id);
   if (!sess) {
-    res.status(404).json({ error: 'Sessione non trovata' });
+    res.status(404).json({ error: tk('Sessione non trovata') });
     return;
   }
   if (process.platform === 'win32') {

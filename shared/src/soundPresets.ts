@@ -1,3 +1,4 @@
+import { tk } from './i18n/index.js';
 import type { EqBand, GateState, DynState } from './types.js';
 import type { ChannelIconId } from './fxCatalog.js';
 import { eqFreqHzToNorm, eqGainDbToNorm, eqQValToNorm, hpfHzToNorm } from './xr18Math.js';
@@ -26,10 +27,10 @@ const b = (type: EqBand['type'], hz: number, gainDb: number, q: number): EqBand 
 export const SOUND_PRESETS: SoundPreset[] = [
   {
     id: 'kick',
-    name: 'Kick Drum (Punch)',
+    name: tk('Kick Drum (Punch)'),
     category: 'Batteria',
     icon: 'kick',
-    description: 'Sub pieno a 60Hz, pulizia scatola a 320Hz, attacco punta a 3.8kHz + Gate veloce.',
+    description: tk('Sub pieno a 60Hz, pulizia scatola a 320Hz, attacco punta a 3.8kHz + Gate veloce.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(35),
     eqOn: true,
@@ -39,10 +40,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'snare',
-    name: 'Snare Top (Crack)',
+    name: tk('Snare Top (Crack)'),
     category: 'Batteria',
     icon: 'snare',
-    description: 'Corpo 190Hz, taglio risonanza 680Hz, pacca e cordiera 4.5k/9k + Comp.',
+    description: tk('Corpo 190Hz, taglio risonanza 680Hz, pacca e cordiera 4.5k/9k + Comp.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(95),
     eqOn: true,
@@ -52,10 +53,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'hihat',
-    name: 'Hi-Hat / Piatti',
+    name: tk('Hi-Hat / Piatti'),
     category: 'Batteria',
     icon: 'hihat',
-    description: 'HPF alto a 300Hz contro rientri, leggera pulizia durezza 3.5kHz.',
+    description: tk('HPF alto a 300Hz contro rientri, leggera pulizia durezza 3.5kHz.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(300),
     eqOn: true,
@@ -65,10 +66,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'overheads',
-    name: 'Overheads Stereo',
+    name: tk('Overheads Stereo'),
     category: 'Batteria',
     icon: 'drums',
-    description: 'Pulizia bassi a 220Hz, aria naturale sopra i 9kHz.',
+    description: tk('Pulizia bassi a 220Hz, aria naturale sopra i 9kHz.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(220),
     eqOn: true,
@@ -78,10 +79,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'bass',
-    name: 'Basso Elettrico DI',
+    name: tk('Basso Elettrico DI'),
     category: 'Strumenti',
     icon: 'bass',
-    description: 'Fondamentale 85Hz, pulizia fango 250Hz, definizione dita/plettro 900Hz + Comp deciso.',
+    description: tk('Fondamentale 85Hz, pulizia fango 250Hz, definizione dita/plettro 900Hz + Comp deciso.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(38),
     eqOn: true,
@@ -91,10 +92,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'egtr',
-    name: 'Chitarra Elettrica Crunch',
+    name: tk('Chitarra Elettrica Crunch'),
     category: 'Strumenti',
     icon: 'egtr',
-    description: 'HPF 110Hz, spazio alla voce a 2.8kHz, high cut anti-zanzara a 7.5kHz.',
+    description: tk('HPF 110Hz, spazio alla voce a 2.8kHz, high cut anti-zanzara a 7.5kHz.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(110),
     eqOn: true,
@@ -104,10 +105,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'agtr',
-    name: 'Chitarra Acustica',
+    name: tk('Chitarra Acustica'),
     category: 'Strumenti',
     icon: 'agtr',
-    description: 'Taglio rimbombo cassa a 190Hz, brillantezza corde a 8.5kHz.',
+    description: tk('Taglio rimbombo cassa a 190Hz, brillantezza corde a 8.5kHz.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(120),
     eqOn: true,
@@ -117,10 +118,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'keys',
-    name: 'Tastiere / Piano Stereo',
+    name: tk('Tastiere / Piano Stereo'),
     category: 'Strumenti',
     icon: 'keys',
-    description: 'HPF 80Hz per non impastare il basso, leggero scoop medio-basso.',
+    description: tk('HPF 80Hz per non impastare il basso, leggero scoop medio-basso.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(80),
     eqOn: true,
@@ -130,10 +131,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'vox_male',
-    name: 'Voce Lead Maschile',
+    name: tk('Voce Lead Maschile'),
     category: 'Voci',
     icon: 'vox',
-    description: 'HPF 110Hz, pulizia effetto prossimità 220Hz, presenza 3.2kHz e aria 10kHz + Comp.',
+    description: tk('HPF 110Hz, pulizia effetto prossimità 220Hz, presenza 3.2kHz e aria 10kHz + Comp.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(110),
     eqOn: true,
@@ -143,10 +144,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'vox_female',
-    name: 'Voce Lead Femminile',
+    name: tk('Voce Lead Femminile'),
     category: 'Voci',
     icon: 'vox',
-    description: 'HPF 135Hz, controllo asprezza 2.5kHz, brillantezza 4.5kHz e aria 11kHz.',
+    description: tk('HPF 135Hz, controllo asprezza 2.5kHz, brillantezza 4.5kHz e aria 11kHz.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(135),
     eqOn: true,
@@ -156,10 +157,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'bvox',
-    name: 'Cori / Backing Vocals',
+    name: tk('Cori / Backing Vocals'),
     category: 'Voci',
     icon: 'bvox',
-    description: 'HPF 150Hz, leggero taglio presenza per stare dietro la voce lead.',
+    description: tk('HPF 150Hz, leggero taglio presenza per stare dietro la voce lead.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(150),
     eqOn: true,
@@ -169,10 +170,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'sax',
-    name: 'Sax / Fiati',
+    name: tk('Sax / Fiati'),
     category: 'Strumenti',
     icon: 'band',
-    description: 'HPF 130Hz, attenuazione nasalità 1.2kHz, calore 400Hz e lucentezza 5kHz.',
+    description: tk('HPF 130Hz, attenuazione nasalità 1.2kHz, calore 400Hz e lucentezza 5kHz.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(130),
     eqOn: true,
@@ -182,10 +183,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'speech',
-    name: 'Parlato / Annunci',
+    name: tk('Parlato / Annunci'),
     category: 'Utility',
     icon: 'vox',
-    description: 'HPF 140Hz anti-plosivi, massima intelligibilità a 2.8kHz, anti-feedback.',
+    description: tk('HPF 140Hz anti-plosivi, massima intelligibilità a 2.8kHz, anti-feedback.'),
     hpfOn: true,
     hpfFreq: hpfHzToNorm(140),
     eqOn: true,
@@ -195,10 +196,10 @@ export const SOUND_PRESETS: SoundPreset[] = [
   },
   {
     id: 'flat',
-    name: 'Flat / Reset Canale',
+    name: tk('Flat / Reset Canale'),
     category: 'Utility',
     icon: 'none',
-    description: 'Azzera EQ, HPF, Gate e Compressore riportando il canale completamente neutro.',
+    description: tk('Azzera EQ, HPF, Gate e Compressore riportando il canale completamente neutro.'),
     hpfOn: false,
     hpfFreq: hpfHzToNorm(80),
     eqOn: false,
@@ -207,3 +208,6 @@ export const SOUND_PRESETS: SoundPreset[] = [
     dyn: { on: false },
   },
 ];
+
+/** Category names, for the translation dictionaries (shown with tr()) */
+export const SOUND_PRESET_CATEGORY_LABELS = [tk('Batteria'), tk('Strumenti'), tk('Voci'), tk('Utility')];

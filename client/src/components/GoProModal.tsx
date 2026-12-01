@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Video, Circle, Square, Bookmark, Battery, HardDrive, Plus, Bluetooth } from 'lucide-react';
 
+import { tr } from '@aura18/shared';
 export interface GoProCam {
   id: string;
   name: string;
@@ -66,7 +67,7 @@ export const GoProModal: React.FC<GoProModalProps> = ({
     };
 
     if (!nav.bluetooth) {
-      setBleError('Web Bluetooth non supportato su questo browser (usa Chrome/Edge). Puoi aggiungere una GoPro Demo per testare.');
+      setBleError(tr("Web Bluetooth non supportato su questo browser (usa Chrome/Edge). Puoi aggiungere una GoPro Demo per testare."));
       return;
     }
 
@@ -82,7 +83,7 @@ export const GoProModal: React.FC<GoProModalProps> = ({
 
       const cam: GoProCam = {
         id: device.id,
-        name: device.name || `GoPro ${cams.length + 1}`,
+        name: device.name || tr("GoPro {v0}", { v0: cams.length + 1 }),
         recording: false,
         recSeconds: 0,
         batteryPct: 88,
@@ -95,7 +96,7 @@ export const GoProModal: React.FC<GoProModalProps> = ({
       };
       setCams((prev) => [...prev, cam]);
     } catch (err) {
-      setBleError(err instanceof Error ? err.message : 'Connessione BLE annullata');
+      setBleError(err instanceof Error ? err.message : tr("Connessione BLE annullata"));
     }
   };
 
@@ -145,7 +146,7 @@ export const GoProModal: React.FC<GoProModalProps> = ({
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Video className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-base font-bold text-white">Controllo Multi-GoPro Bluetooth (BLE)</h2>
+            <h2 className="text-base font-bold text-white">{tr("Controllo Multi-GoPro Bluetooth (BLE)")}</h2>
           </div>
           <button
             type="button"
@@ -164,14 +165,14 @@ export const GoProModal: React.FC<GoProModalProps> = ({
                 onClick={pairBleGoPro}
                 className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <Bluetooth className="w-4 h-4" /> Collega GoPro BLE
+                <Bluetooth className="w-4 h-4" /> {tr("Collega GoPro BLE")}
               </button>
               <button
                 type="button"
                 onClick={addDemoGoPro}
                 className="px-3 py-2 rounded-xl bg-[#161e30] hover:bg-[#1f2942] border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> + Camera Demo
+                <Plus className="w-3.5 h-3.5" /> {tr("+ Camera Demo")}
               </button>
             </div>
 
@@ -182,7 +183,7 @@ export const GoProModal: React.FC<GoProModalProps> = ({
                 onChange={(e) => setAutoHiLightOnSongChange(e.target.checked)}
                 className="accent-cyan-400"
               />
-              HiLight automatico a ogni cambio brano
+              {tr("HiLight automatico a ogni cambio brano")}
             </label>
           </div>
 
@@ -199,28 +200,28 @@ export const GoProModal: React.FC<GoProModalProps> = ({
                 onClick={() => setRecordingAll(true)}
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <Circle className="w-3.5 h-3.5 fill-current" /> Registra Tutte
+                <Circle className="w-3.5 h-3.5 fill-current" /> {tr("Registra Tutte")}
               </button>
               <button
                 type="button"
                 onClick={() => setRecordingAll(false)}
                 className="px-3.5 py-2 rounded-xl bg-[#161e30] text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <Square className="w-3.5 h-3.5" /> Ferma Tutte
+                <Square className="w-3.5 h-3.5" /> {tr("Ferma Tutte")}
               </button>
               <button
                 type="button"
                 onClick={sendHiLightAll}
                 className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <Bookmark className="w-3.5 h-3.5" /> Inserisci HiLight Ora
+                <Bookmark className="w-3.5 h-3.5" /> {tr("Inserisci HiLight Ora")}
               </button>
             </div>
           )}
 
           {cams.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-500 bg-[#080b12] rounded-xl border border-white/[0.06]">
-              Nessuna GoPro collegata. Clicca &quot;Collega GoPro BLE&quot; o &quot;+ Camera Demo&quot;.
+              {tr("Nessuna GoPro collegata. Clicca \"Collega GoPro BLE\" o \"+ Camera Demo\".")}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -252,7 +253,7 @@ export const GoProModal: React.FC<GoProModalProps> = ({
                       <span className="flex items-center gap-1">
                         <HardDrive className="w-3.5 h-3.5 text-cyan-400" /> {cam.sdRemainingMin} min
                       </span>
-                      <span className="text-amber-300 font-mono-num">★ {cam.hiLights} HiLight</span>
+                      <span className="text-amber-300 font-mono-num">★ {cam.hiLights} {tr("HiLight")}</span>
                     </div>
                   </div>
                 );
