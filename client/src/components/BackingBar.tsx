@@ -164,6 +164,16 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
         </button>
       </div>
 
+      {backing.supported && !backing.outputAvailable && (
+        <p className="text-xs text-amber-200 flex flex-wrap items-center gap-1.5" role="status">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          {tr('Scheda audio del mixer non trovata: collega l’XR18 al PC con il cavo USB e installa il driver Behringer “X-AIR USB Audio Driver”.')}
+          <a href="https://www.behringer.com/products/0605-AAD" target="_blank" rel="noreferrer" className="underline text-amber-100 hover:text-white">
+            {tr('Pagina del driver')}
+          </a>
+        </p>
+      )}
+
       {backing.status === 'error' && backing.message && (
         <p className="text-xs text-red-300 flex items-center gap-1.5" role="alert">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {tr(backing.message)}

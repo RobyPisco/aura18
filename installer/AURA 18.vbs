@@ -1,6 +1,8 @@
 ' AURA 18 launcher (installed copy).
-' Starts the server in the background if it is not running yet, waits until it answers,
-' then opens the app in its own window. "/server-only" = start the server, open nothing.
+' One AURA per computer: if the server is already running (or still starting) it is not
+' started again, and if its window is already open it is brought to the front instead of
+' opening another one. "/server-only" = start the server, open nothing.
+' Saved in the Windows (ANSI) encoding: Windows Script Host does not read UTF-8.
 Option Explicit
 
 Dim sh, fso, Q, appDir, dataDir, recDir, basiDir, nodeExe, serverJs, logFile, url, serverOnly, i, waited
@@ -27,31 +29,37 @@ EnsureFolder recDir
 EnsureFolder basiDir
 
 If Not IsUp() Then
-  Dim env
-  Set env = sh.Environment("PROCESS")
-  ' Data lives in the user folder: Program Files is read-only and updates must not touch it
-  env("AURA18_DATA_DIR") = dataDir
-  env("AURA18_RECORDINGS_DIR") = recDir
-  env("AURA18_BACKING_DIR") = basiDir
-  env("PORT") = "3018"
-  env("NODE_ENV") = "production"
-  sh.CurrentDirectory = appDir & "\app\server"
-  ' Hidden window; everything the server prints goes to server.log
-  sh.Run "cmd /c " & Q & Q & nodeExe & Q & " " & Q & serverJs & Q & " > " & Q & logFile & Q & " 2>&1" & Q, 0, False
+  ' Not answering yet: start it only if no copy of THIS installation is already starting
+  If Not ServerProcessRunning() Then
+    Dim env
+    Set env = sh.Environment("PROCESS")
+    ' Data lives in the user folder: Program Files is read-only and updates must not touch it
+    env("AURA18_DATA_DIR") = dataDir
+    env("AURA18_RECORDINGS_DIR") = recDir
+    env("AURA18_BACKING_DIR") = basiDir
+    env("PORT") = "3018"
+    env("NODE_ENV") = "production"
+    sh.CurrentDirectory = appDir & "\app\server"
+    ' Hidden window; everything the server prints goes to server.log
+    sh.Run "cmd /c " & Q & Q & nodeExe & Q & " " & Q & serverJs & Q & " > " & Q & logFile & Q & " 2>&1" & Q, 0, False
+  End If
 
   waited = 0
   Do While Not IsUp()
     WScript.Sleep 500
     waited = waited + 1
     If waited > 40 Then
-      MsgBox "AURA 18 non si Ã¨ avviato entro 20 secondi." & vbCrLf & vbCrLf & _
-             "Dettagli nel file:" & vbCrLf & logFile, vbExclamation, "AURA 18"
+      MsgBox Msg("NotStarted") & vbCrLf & vbCrLf & Msg("Details") & vbCrLf & logFile, vbExclamation, "AURA 18"
       WScript.Quit 1
     End If
   Loop
 End If
 
-If Not serverOnly Then OpenApp
+If Not serverOnly Then
+  ' Window already open: bring it to the front (title "AURA 18 · ..."; the trailing space
+  ' keeps a File Explorer window on the "AURA 18" folder from matching)
+  If Not sh.AppActivate("AURA 18 ") Then OpenApp
+End If
 
 ' ---------------------------------------------------------------------------
 
@@ -64,6 +72,19 @@ Function IsUp()
   http.Send
   IsUp = (Err.Number = 0 And http.Status = 200)
   On Error GoTo 0
+End Function
+
+' The node.exe shipped with this installation is running (never other Node programs)
+Function ServerProcessRunning()
+  Dim wmi, procs, p
+  ServerProcessRunning = False
+  Set wmi = GetObject("winmgmts:\\.\root\cimv2")
+  Set procs = wmi.ExecQuery("SELECT ExecutablePath FROM Win32_Process WHERE Name = 'node.exe'")
+  For Each p In procs
+    If Not IsNull(p.ExecutablePath) Then
+      If LCase(p.ExecutablePath) = LCase(nodeExe) Then ServerProcessRunning = True
+    End If
+  Next
 End Function
 
 Sub OpenApp()
@@ -89,3 +110,27 @@ Sub EnsureFolder(p)
     fso.CreateFolder p
   End If
 End Sub
+
+' Messages in the language of Windows (Italian, Spanish, otherwise English)
+Function Msg(key)
+  Dim lang
+  lang = GetLocale() And &H3FF
+  Select Case key
+    Case "NotStarted"
+      If lang = &H10 Then
+        Msg = "AURA 18 non si è avviato entro 20 secondi."
+      ElseIf lang = &H0A Then
+        Msg = "AURA 18 no se ha iniciado en 20 segundos."
+      Else
+        Msg = "AURA 18 did not start within 20 seconds."
+      End If
+    Case "Details"
+      If lang = &H10 Then
+        Msg = "Dettagli nel file:"
+      ElseIf lang = &H0A Then
+        Msg = "Detalles en el archivo:"
+      Else
+        Msg = "Details in the file:"
+      End If
+  End Select
+End Function

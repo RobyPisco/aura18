@@ -41,9 +41,29 @@ import {
   sessionCookie,
 } from './auth.js';
 import { execFile } from 'node:child_process';
+import net from 'node:net';
 import { AUTOSAVE_FILE as APP_AUTOSAVE_FILE } from './paths.js';
 
 const PORT = Number(process.env.PORT ?? 3018);
+
+/**
+ * One AURA per computer: a second copy (launched twice, or while the first is still starting)
+ * would talk to the same mixer and sound card. Check the port BEFORE touching the mixer and,
+ * if another AURA holds it, leave quietly: the launcher opens the window of the running one.
+ */
+async function ensureSingleInstance(port: number): Promise<void> {
+  const free = await new Promise<boolean>((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', (e: NodeJS.ErrnoException) => resolve(e.code !== 'EADDRINUSE'));
+    probe.once('listening', () => probe.close(() => resolve(true)));
+    probe.listen(port, '0.0.0.0');
+  });
+  if (!free) {
+    console.log(`AURA 18 è già in esecuzione su questa porta (${port}): questa copia si chiude.`);
+    process.exit(0);
+  }
+}
+await ensureSingleInstance(PORT);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function getLanIps(): string[] {
@@ -1090,6 +1110,16 @@ wss.on('connection', (ws, req) => {
       // Ignore malformed JSON
     }
   });
+});
+
+// ws re-emits the HTTP server's errors: the port check below decides, never an unhandled crash
+wss.on('error', () => undefined);
+server.on('error', (e: NodeJS.ErrnoException) => {
+  if (e.code === 'EADDRINUSE') {
+    console.log(`AURA 18 è già in esecuzione sulla porta ${PORT}: questa copia si chiude.`);
+    process.exit(0);
+  }
+  throw e;
 });
 
 server.listen(PORT, '0.0.0.0', () => {
