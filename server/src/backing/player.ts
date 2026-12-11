@@ -20,7 +20,10 @@ export const QUEUED_FRAMES = 30;
  * `start` pulls interleaved stereo chunks (FRAME frames) until `next` returns null.
  */
 export interface AudioSink {
+  /** Cheap: may answer from a recent check (it is asked several times a second) */
   isAvailable(): boolean;
+  /** Check the device now (before Play, after an error); sinks with nothing to check omit it */
+  refreshAvailable?(): boolean;
   start(next: () => Float32Array | null, onFramePlayed: () => void, onDrained: () => void): void;
   stop(): void;
 }
@@ -45,7 +48,14 @@ function peak(a: Float32Array): number {
  * 10 ms frame actually played, with the played position, so followers are locked to the sound card.
  */
 export type TransportEvent =
-  | { kind: 'start'; songId: string; /** song length */ frames: number }
+  | {
+      kind: 'start';
+      songId: string;
+      /** song length */
+      frames: number;
+      /** first frame played: > 0 when starting mid-song (resume after a crash) */
+      fromFrames?: number;
+    }
   | { kind: 'frame'; frames: number }
   | { kind: 'stop' };
 
@@ -65,6 +75,19 @@ interface Loaded extends Mixdown {
   key: string;
 }
 
+/** Decoded songs kept in memory: the one playing/prepared + the next one (~23 MB per stereo minute) */
+export const MAX_CACHED_SONGS = 2;
+
+/** Part of a queued chunk: which song it holds and where that song is once it has been played */
+interface Segment {
+  song: Loaded;
+  songId: string;
+  end: number;
+}
+
+/** The song that follows `songId` with no stop (medley), or null */
+export type FollowOn = (songId: string) => { songId: string; stems: SongStems } | null;
+
 /**
  * Backing-track player: mixes click + cue on the left (mixer channel 5, in-ears only) and the
  * backing track on the right (channel 6, in-ears + PA) in ONE stream, so they can never drift.
@@ -72,7 +95,12 @@ interface Loaded extends Mixdown {
  */
 export class BackingPlayer extends EventEmitter {
   private cache = new Map<string, Loaded>();
+  /** Decodes in progress: a second request for the same song + files waits for the same one */
+  private inflight = new Map<string, { key: string; promise: Promise<Loaded> }>();
   private current: Loaded | null = null;
+  /** Bumped by every stream start/stop: callbacks of an old stream are ignored */
+  private session = 0;
+  private followOn: FollowOn | null = null;
   private framePos = 0;
   private playedFrames = 0;
   /** Bumped by every prepare/play/stop: a slow file read never overrides a newer command */
@@ -110,6 +138,20 @@ export class BackingPlayer extends EventEmitter {
     return this.sink.isAvailable();
   }
 
+  /** Before starting the sound card: a fresh look at the device, not a cached answer */
+  private outputReady(): boolean {
+    return this.sink.refreshAvailable ? this.sink.refreshAvailable() : this.sink.isAvailable();
+  }
+
+  /**
+   * Medleys: when a song ends, the player asks which song follows. If that song is already
+   * decoded, its first frame is queued right after the last frame of this one, in the same open
+   * stream (no stop/start of the sound card, no gap); 'advanced' is emitted when it is heard.
+   */
+  public setFollowOn(fn: FollowOn | null): void {
+    this.followOn = fn;
+  }
+
   private set(patch: Partial<PlayerState>): void {
     this.state = { ...this.state, ...patch };
     this.emit('state', this.getState());
@@ -129,15 +171,45 @@ export class BackingPlayer extends EventEmitter {
   }
 
   /** Decode and mix a song's stems (cached; a re-exported file is picked up automatically) */
-  public async load(songId: string, stems: SongStems): Promise<Loaded> {
+  public load(songId: string, stems: SongStems): Promise<Loaded> {
     const key = this.cacheKey(songId, stems);
     const hit = this.cache.get(songId);
-    if (hit && hit.key === key) return hit;
-    const loaded: Loaded = { key, ...(await this.mix(stems)) };
-    this.cache.set(songId, loaded);
-    // Keep memory bounded: current + next song are enough
-    while (this.cache.size > 3) this.cache.delete(this.cache.keys().next().value!);
-    return loaded;
+    if (hit && hit.key === key) return Promise.resolve(hit);
+    // Play pressed (again) while the song is still being read: wait for that read, never start
+    // a second one (each MP3/44.1 kHz decode takes seconds and they would queue up)
+    const running = this.inflight.get(songId);
+    if (running && running.key === key) return running.promise;
+    const promise = this.mix(stems).then(
+      (m) => {
+        const loaded: Loaded = { key, ...m };
+        if (this.inflight.get(songId)?.promise === promise) this.inflight.delete(songId);
+        this.cache.delete(songId);
+        this.cache.set(songId, loaded);
+        this.trimCache();
+        return loaded;
+      },
+      (e: unknown) => {
+        if (this.inflight.get(songId)?.promise === promise) this.inflight.delete(songId);
+        throw e;
+      },
+    );
+    this.inflight.set(songId, { key, promise });
+    return promise;
+  }
+
+  /** Keep memory bounded: the oldest songs go, never the one playing or prepared */
+  private trimCache(): void {
+    for (const [id, l] of this.cache) {
+      if (this.cache.size <= MAX_CACHED_SONGS) break;
+      if (l !== this.current) this.cache.delete(id);
+    }
+  }
+
+  /** Songs decoded in memory and their PCM size (status, measurements) */
+  public cacheInfo(): { songs: string[]; bytes: number } {
+    let bytes = 0;
+    for (const l of this.cache.values()) bytes += l.pcm.byteLength;
+    return { songs: [...this.cache.keys()], bytes };
   }
 
   /**
@@ -169,7 +241,7 @@ export class BackingPlayer extends EventEmitter {
    * backing (right) are interleaved in ONE buffer: starting at frame N keeps them aligned.
    */
   public async play(songId: string, stems: SongStems, fromSec = 0): Promise<boolean> {
-    if (!this.sink.isAvailable()) {
+    if (!this.outputReady()) {
       this.set({ status: 'error', songId, message: tk('La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.') });
       return false;
     }
@@ -184,20 +256,65 @@ export class BackingPlayer extends EventEmitter {
     }
     // Stop (or another Play) pressed while the song was being read: do nothing
     if (token !== this.requestToken) return false;
-    this.current = loaded;
-    const cur = this.current;
-    this.framePos = this.playedFrames = startFrame(cur, fromSec);
+    try {
+      this.startStream(loaded, songId, startFrame(loaded, fromSec));
+    } catch (e) {
+      // The sound card refused to open (unplugged between the check and the start)
+      this.session++;
+      this.sink.refreshAvailable?.();
+      this.emit('transport', { kind: 'stop' } satisfies TransportEvent);
+      this.set({ status: 'error', songId, message: tx((e as Error).message) });
+      return false;
+    }
+    return true;
+  }
+
+  /** The decoded follow-on of `songId` (medley), or null: it plays only if it is already in memory */
+  private takeFollowOn(songId: string): { song: Loaded; songId: string } | null {
+    const n = this.followOn?.(songId);
+    if (!n) return null;
+    const hit = this.cache.get(n.songId);
+    if (!hit || hit.frames <= 0 || hit.key !== this.cacheKey(n.songId, n.stems)) return null;
+    return { song: hit, songId: n.songId };
+  }
+
+  private startStream(first: Loaded, songId: string, from: number): void {
+    const session = ++this.session;
+    this.current = first;
+    this.framePos = this.playedFrames = from;
+    /** What each queued chunk holds, oldest first: position and song follow what is heard */
+    const queued: Segment[][] = [];
+    let feedSong = first;
+    let feedId = songId;
+    let heard = first;
     /** Starting mid-song: a 10 ms fade-in so the PA gets no pop */
-    let fadeIn = this.framePos > 0 ? FRAME : 0;
-    this.set({ status: 'playing', songId, durationSec: cur.frames / OUTPUT_RATE, stems: cur.stems, message: null });
-    this.emit('transport', { kind: 'start', songId, frames: cur.frames } satisfies TransportEvent);
+    let fadeIn = from > 0 ? FRAME : 0;
+    this.set({ status: 'playing', songId, durationSec: first.frames / OUTPUT_RATE, stems: first.stems, message: null });
+    this.emit('transport', { kind: 'start', songId, frames: first.frames, fromFrames: from } satisfies TransportEvent);
     this.sink.start(
       () => {
-        if (this.framePos >= cur.frames) return null;
+        if (session !== this.session) return null;
         const chunk = new Float32Array(FRAME * 2);
-        const end = Math.min(cur.frames, this.framePos + FRAME);
-        chunk.set(cur.pcm.subarray(this.framePos * 2, end * 2));
-        this.framePos = end;
+        const segs: Segment[] = [];
+        let filled = 0;
+        let advanced = false;
+        while (filled < FRAME) {
+          if (this.framePos >= feedSong.frames) {
+            // End of this song: the next one of a medley goes on in the same chunk
+            const nxt = advanced ? null : this.takeFollowOn(feedId);
+            if (!nxt) break;
+            advanced = true;
+            feedSong = nxt.song;
+            feedId = nxt.songId;
+            this.framePos = 0;
+          }
+          const n = Math.min(FRAME - filled, feedSong.frames - this.framePos);
+          chunk.set(feedSong.pcm.subarray(this.framePos * 2, (this.framePos + n) * 2), filled * 2);
+          this.framePos += n;
+          filled += n;
+          segs.push({ song: feedSong, songId: feedId, end: this.framePos });
+        }
+        if (!filled) return null;
         if (fadeIn) {
           for (let f = 0; f < fadeIn; f++) {
             const g = f / fadeIn;
@@ -207,21 +324,37 @@ export class BackingPlayer extends EventEmitter {
           fadeIn = 0;
         }
         this.mixVoice(chunk);
+        queued.push(segs);
         return chunk;
       },
       () => {
-        this.playedFrames = Math.min(cur.frames, this.playedFrames + FRAME);
+        if (session !== this.session) return;
+        const segs = queued.shift();
+        if (!segs) return;
+        for (const seg of segs) {
+          if (seg.song !== heard) {
+            // The medley's next song is now being heard
+            const prev = this.state.songId;
+            heard = seg.song;
+            this.current = seg.song;
+            this.playedFrames = 0;
+            this.set({ songId: seg.songId, durationSec: seg.song.frames / OUTPUT_RATE, stems: seg.song.stems, message: null });
+            this.emit('transport', { kind: 'start', songId: seg.songId, frames: seg.song.frames, fromFrames: 0 } satisfies TransportEvent);
+            this.emit('advanced', prev, seg.songId);
+          }
+          this.playedFrames = seg.end;
+        }
         this.emit('transport', { kind: 'frame', frames: this.playedFrames } satisfies TransportEvent);
       },
       () => {
-        if (this.state.status !== 'playing' || this.current !== cur) return;
-        this.playedFrames = cur.frames;
+        if (session !== this.session || this.state.status !== 'playing') return;
+        this.session++;
+        this.playedFrames = heard.frames;
         this.emit('transport', { kind: 'stop' } satisfies TransportEvent);
         this.set({ status: 'ready', message: null });
         this.emit('ended', this.state.songId);
       },
     );
-    return true;
   }
 
   /**
@@ -267,6 +400,7 @@ export class BackingPlayer extends EventEmitter {
   /** Stop: song and voice, at once */
   public stop(): void {
     this.requestToken++;
+    if (this.state.status === 'playing') this.session++;
     this.voiceQueue = [];
     this.voicePos = 0;
     if (this.voiceOnly) {

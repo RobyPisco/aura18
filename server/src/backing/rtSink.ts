@@ -1,6 +1,7 @@
 import { tk } from '@aura18/shared';
 import audify from 'audify';
 import { FRAME, OUTPUT_RATE, QUEUED_FRAMES, type AudioSink } from './player.js';
+import { CachedDeviceCheck } from './deviceCheck.js';
 
 const { RtAudio, RtAudioApi, RtAudioFormat } = audify;
 
@@ -14,6 +15,11 @@ export const DEFAULT_OUTPUT_NAME = 'OUT 5-6 (BEHRINGER X-AIR)';
 export class RtAudioSink implements AudioSink {
   private rt: InstanceType<typeof RtAudio> | null = null;
   private outstanding = 0;
+  /** Listing the devices is not free: done at most every 2 s, never while the stream plays */
+  private readonly availability = new CachedDeviceCheck(() => this.findDevice() !== null, {
+    maxAgeMs: 2000,
+    busy: () => this.rt !== null,
+  });
 
   constructor(private readonly outputName: string = DEFAULT_OUTPUT_NAME) {}
 
@@ -27,12 +33,17 @@ export class RtAudioSink implements AudioSink {
   }
 
   public isAvailable(): boolean {
-    return this.findDevice() !== null;
+    return this.availability.get();
+  }
+
+  public refreshAvailable(): boolean {
+    return this.availability.refresh();
   }
 
   public start(next: () => Float32Array | null, onFramePlayed: () => void, onDrained: () => void): void {
     this.stop();
     const dev = this.findDevice();
+    this.availability.set(dev !== null);
     if (!dev) throw new Error(tk('Uscita del mixer non trovata'));
     const rt = new RtAudio(RtAudioApi.WINDOWS_WASAPI);
     this.rt = rt;
@@ -50,15 +61,8 @@ export class RtAudioSink implements AudioSink {
       this.outstanding++;
     };
 
-    rt.openStream(
-      { deviceId: dev.id, nChannels: 2, firstChannel: 0 },
-      null,
-      RtAudioFormat.RTAUDIO_FLOAT32,
-      OUTPUT_RATE,
-      FRAME,
-      'AURA 18 basi',
-      null,
-      () => {
+    try {
+      this.openAndStart(rt, dev.id, feed, () => {
         // One 10 ms frame has been played
         if (this.rt !== rt) return;
         this.outstanding = Math.max(0, this.outstanding - 1);
@@ -68,7 +72,29 @@ export class RtAudioSink implements AudioSink {
           this.stop();
           onDrained();
         }
-      },
+      });
+    } catch (e) {
+      this.rt = null;
+      try {
+        if (rt.isStreamOpen()) rt.closeStream();
+      } catch {
+        // never opened
+      }
+      this.availability.refresh();
+      throw e;
+    }
+  }
+
+  private openAndStart(rt: InstanceType<typeof RtAudio>, deviceId: number, feed: () => void, onFrame: () => void): void {
+    rt.openStream(
+      { deviceId, nChannels: 2, firstChannel: 0 },
+      null,
+      RtAudioFormat.RTAUDIO_FLOAT32,
+      OUTPUT_RATE,
+      FRAME,
+      'AURA 18 basi',
+      null,
+      onFrame,
     );
     for (let i = 0; i < QUEUED_FRAMES; i++) feed();
     rt.start();

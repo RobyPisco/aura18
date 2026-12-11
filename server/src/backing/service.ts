@@ -55,6 +55,10 @@ export class BackingService extends EventEmitter {
   private announceTimer: NodeJS.Timeout | null = null;
   /** Song interrupted by a crash, ready to be resumed with a tap */
   private resumeOffer: BackingResumeOffer | null = null;
+  /** Song of a Play being started (checks, decoding): a second Play for it is a duplicate */
+  private starting: string | null = null;
+  /** Problems of the computer itself (e.g. the crash journal cannot be written): until fixed */
+  private systemWarnings = new Map<string, Txt>();
 
   constructor(private readonly deps: BackingDeps) {
     super();
@@ -80,6 +84,9 @@ export class BackingService extends EventEmitter {
       this.player = new BackingPlayer(sink, this.deps.stemMixer);
       this.player.on('state', () => this.onPlayerState());
       this.player.on('ended', (songId: string) => this.onEnded(songId));
+      this.player.on('advanced', (from: string | null, to: string) => this.onAdvanced(from, to));
+      // Medleys go on in the same stream, with no gap (the next song is decoded in advance)
+      this.player.setFollowOn((songId) => this.medleyNext(songId));
       // MIDI Clock follows the played audio
       this.player.on('transport', (e) => this.emit('transport', e));
     }
@@ -141,7 +148,7 @@ export class BackingService extends EventEmitter {
       positionSec: p?.positionSec ?? 0,
       measuredAt: Date.now(),
       message: p?.message ?? (this.player ? null : tk('Il lettore delle basi non è disponibile su questo computer.')),
-      warnings: this.warnings,
+      warnings: this.systemWarnings.size ? [...this.warnings, ...this.systemWarnings.values()] : this.warnings,
       library,
       unmatched: this.scan.unmatched,
       folder: this.deps.dir,
@@ -164,6 +171,22 @@ export class BackingService extends EventEmitter {
     if (!playing && this.ticker) {
       clearInterval(this.ticker);
       this.ticker = null;
+    }
+    this.emitState();
+  }
+
+  /**
+   * A problem of the computer (not of a song) shown with the warnings until it is cleared.
+   * The state is sent only when it changes, so a failure repeated every second is shown once.
+   */
+  public setSystemWarning(key: string, warning: Txt | null): void {
+    const had = this.systemWarnings.get(key);
+    if (warning) {
+      if (had && JSON.stringify(had) === JSON.stringify(warning)) return;
+      this.systemWarnings.set(key, warning);
+    } else {
+      if (!had) return;
+      this.systemWarnings.delete(key);
     }
     this.emitState();
   }
@@ -270,7 +293,37 @@ export class BackingService extends EventEmitter {
     await this.play(o.songId, force, o.fromSec);
   }
 
-  public async play(songId?: string, force = false, fromSec = 0): Promise<void> {
+  /**
+   * Play pressed on a device. While a song plays it is ignored (a second tablet pressing Play
+   * must not restart the song from 0) unless `restart`. While a crash resume is waiting, Play on
+   * that same song resumes it from the resume point. Returns the answer for the device.
+   */
+  public playCommand(cmd: { songId?: string; force?: boolean; restart?: boolean }): { ok: boolean; reason?: 'already_playing' } {
+    const id = cmd.songId ?? this.deps.getShow().activeSongId ?? undefined;
+    const force = cmd.force === true;
+    if (cmd.restart !== true) {
+      if (this.player?.getState().status === 'playing') return { ok: false, reason: 'already_playing' };
+      if (id && this.starting === id) return { ok: false, reason: 'already_playing' };
+      if (this.resumeOffer && id === this.resumeOffer.songId) {
+        void this.resume(force);
+        return { ok: true };
+      }
+    }
+    void this.play(id, force);
+    return { ok: true };
+  }
+
+  public async play(songId?: string, force = false, fromSec = 0, opts: { skipCheck?: boolean } = {}): Promise<void> {
+    const id = songId ?? this.deps.getShow().activeSongId ?? undefined;
+    this.starting = id ?? null;
+    try {
+      await this.playNow(id, force, fromSec, opts);
+    } finally {
+      if (this.starting === (id ?? null)) this.starting = null;
+    }
+  }
+
+  private async playNow(songId: string | undefined, force: boolean, fromSec: number, opts: { skipCheck?: boolean }): Promise<void> {
     if (!this.player) {
       this.warnings = [tk('Il lettore delle basi non è disponibile su questo computer.')];
       this.emitState();
@@ -290,11 +343,15 @@ export class BackingService extends EventEmitter {
       this.emitState();
       return;
     }
-    const { blocking, info } = await this.check();
-    this.warnings = [...blocking, ...info];
-    if (blocking.length && !force) {
-      this.emitState();
-      return;
+    // Medley step: the checks were done (and accepted) when the medley started; no mixer round
+    // trip here, a lost UDP packet would mean up to 800 ms of silence between the songs
+    if (!opts.skipCheck) {
+      const { blocking, info } = await this.check();
+      this.warnings = [...blocking, ...info];
+      if (blocking.length && !force) {
+        this.emitState();
+        return;
+      }
     }
     // Play wins over an announcement not said yet
     this.cancelPendingAnnouncement();
@@ -322,12 +379,34 @@ export class BackingService extends EventEmitter {
     if (next) this.prepare(next.id);
   }
 
+  /** The song that follows `songId` with no stop (medley) and has backing tracks, or null */
+  private medleyNext(songId: string): { songId: string; stems: SongStems } | null {
+    const song = this.deps.getShow().songs.find((s) => s.id === songId);
+    if (!song?.continueToNext) return null;
+    const next = this.nextInSetlist(songId);
+    if (!next) return null;
+    const stems = this.stemsFor(next.id);
+    return stems.base || stems.click || stems.cue ? { songId: next.id, stems } : null;
+  }
+
+  /** A medley went on into its next song in the same stream: it is now the active song */
+  private onAdvanced(_from: string | null, to: string): void {
+    this.cancelPendingAnnouncement();
+    try {
+      if (this.deps.getShow().activeSongId !== to) this.deps.activateSong(to);
+    } catch {
+      // the music goes on whatever happens to the automations
+    }
+    this.preloadNext(to);
+  }
+
   private onEnded(songId: string): void {
     const song = this.deps.getShow().songs.find((s) => s.id === songId);
     const next = this.nextInSetlist(songId);
     if (song?.continueToNext && next) {
-      // Medley: go on without stopping on warnings already accepted for this show
-      void this.play(next.id, true);
+      // Medley whose next song was not decoded in time: start it now, without the checks
+      // (accepted for this show) and without waiting for the mixer
+      void this.play(next.id, true, 0, { skipCheck: true });
     } else if (next) {
       // Usual case: stop, get the next song ready and tell the band what comes next
       this.deps.activateSong(next.id);

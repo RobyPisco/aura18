@@ -226,7 +226,7 @@ export class MidiService extends EventEmitter {
         if (this.portFor(d)) targets.add(this.ports[matchPort(this.ports, d.outputName)]);
       }
       this.clockTargets = [...targets];
-      if (this.clockTargets.length) this.clock.start(song.bpm, e.frames / OUTPUT_RATE);
+      if (this.clockTargets.length) this.clock.start(song.bpm, e.frames / OUTPUT_RATE, (e.fromFrames ?? 0) / OUTPUT_RATE);
     }
     this.emitStatus();
   }

@@ -28,6 +28,7 @@ import { MonitorStore } from './monitorStore.js';
 import { SendMuteStore } from './sendMuteStore.js';
 import { ProfileStore, type ProfileIO } from './profileStore.js';
 import { BackingService } from './backing/service.js';
+import { showLockDecision } from './showLock.js';
 import { WindowsSpeech } from './backing/tts.js';
 import { createWorkerMixer } from './backing/workerMixer.js';
 import { MidiService } from './midi/service.js';
@@ -180,6 +181,15 @@ recovery = new RecoveryManager({
   file: dataFile('recovery-journal.json'),
   getShow: () => setlistStore.getState(),
   getBacking: () => backing.getState(),
+  // Disk full / drive gone: the resume point is no longer saved. Said once, until it works again
+  onWriteHealth: (ok, error) => {
+    if (ok) console.log('Giornale di ripresa: di nuovo salvato sul disco.');
+    else console.warn(`Giornale di ripresa: scrittura non riuscita (${error ?? '?'}).`);
+    backing.setSystemWarning(
+      'journal',
+      ok ? null : tx('Non riesco a salvare il punto di ripresa sul disco ({err}): se AURA si chiude, la ripresa del brano non sarà disponibile. Libera spazio sul disco.', { err: error ?? '?' }),
+    );
+  },
 });
 const resumeOffer = recovery.offer();
 {
@@ -497,7 +507,18 @@ function activateShow(activeSetlistId?: string | null, activeSongId?: string | n
 }
 
 app.post('/api/show/activate', (req, res) => {
-  const { activeSetlistId, activeSongId } = req.body as { activeSetlistId?: string | null; activeSongId?: string | null };
+  const body = req.body as { activeSetlistId?: string | null; activeSongId?: string | null; confirm?: unknown };
+  const { activeSetlistId, activeSongId } = body;
+  // Show lock: one tap on the setlist mid-song would recall another mixer scene, MIDI and tempo
+  const lock = showLockDecision(setlistStore.getState(), backing.getState(), body);
+  if (lock.kind === 'refuse') {
+    res.status(409).json({ error: 'show_locked', playingSongId: lock.playingSongId });
+    return;
+  }
+  if (lock.kind === 'noop') {
+    res.json({ show: setlistStore.getState(), activeSong: setlistStore.getState().songs.find((s) => s.id === activeSongId) ?? null });
+    return;
+  }
   const song = activateShow(activeSetlistId, activeSongId);
   res.json({ show: setlistStore.getState(), activeSong: song });
 });
@@ -1054,10 +1075,13 @@ wss.on('connection', (ws, req) => {
         case 'backing_stop': {
           // Stuck in a dying connection and delivered late: dropped, the device shows it
           const late = isExpired(msg.deadline);
-          if (msg.cmdId) sendBounded(ws, JSON.stringify({ type: 'command_ack', cmdId: String(msg.cmdId).slice(0, 64), ok: !late } satisfies ServerWsMessage), false);
-          if (late) break;
-          if (msg.type === 'backing_play') void backing.play(msg.songId, msg.force === true);
-          else backing.stop();
+          let ack: { ok: boolean; reason?: string } = late ? { ok: false, reason: 'late' } : { ok: true };
+          if (!late) {
+            // Play while a song plays: ignored unless restart (a second tablet must not restart it)
+            if (msg.type === 'backing_play') ack = backing.playCommand({ songId: msg.songId, force: msg.force, restart: msg.restart });
+            else backing.stop();
+          }
+          if (msg.cmdId) sendBounded(ws, JSON.stringify({ type: 'command_ack', cmdId: String(msg.cmdId).slice(0, 64), ...ack } satisfies ServerWsMessage), false);
           break;
         }
         case 'backing_resume':

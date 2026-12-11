@@ -734,6 +734,15 @@ export interface BackingState {
   resume?: BackingResumeOffer | null;
 }
 
+/**
+ * POST /api/show/activate while a backing track plays: changing the song or the setlist is
+ * refused with HTTP 409 and this body, unless the request has `confirm: true`
+ */
+export interface ShowLockedResponse {
+  error: 'show_locked';
+  playingSongId: string | null;
+}
+
 /** Where to pick up a song interrupted by a crash of the server */
 export interface BackingResumeOffer {
   songId: string;
@@ -856,7 +865,12 @@ export type ClientWsMessage =
    */
   | { type: 'assign_monitor_template'; busIndex: number; templateId: string | null; apply: boolean }
   /** Backing tracks: play a song (default: the active one). orce = play despite warnings */
-  | ({ type: 'backing_play'; songId?: string; force?: boolean } & TimedCommand)
+  /**
+   * Play. While a song is already playing it is ignored (command_ack ok: false, reason
+   * 'already_playing') unless `restart` is true. While a crash resume is waiting, Play on that
+   * same song (without `restart`) resumes from the resume point.
+   */
+  | ({ type: 'backing_play'; songId?: string; force?: boolean; restart?: boolean } & TimedCommand)
   | ({ type: 'backing_stop' } & TimedCommand)
   /** After a crash: play the interrupted song from its resume point (force = despite warnings) */
   | { type: 'backing_resume'; force?: boolean }
@@ -885,8 +899,11 @@ export interface TimedCommand {
 export type ServerWsMessage =
   /** Every few seconds: proves the connection is alive and gives the server clock */
   | { type: 'heartbeat'; serverTime: number }
-  /** A Play/Stop arrived (ok) or arrived too late and was dropped (ok: false) */
-  | { type: 'command_ack'; cmdId: string; ok: boolean }
+  /**
+   * A Play/Stop arrived (ok) or was not executed (ok: false): reason 'late' = arrived after its
+   * deadline, 'already_playing' = Play while a song plays (send restart: true to restart it)
+   */
+  | { type: 'command_ack'; cmdId: string; ok: boolean; reason?: string }
   | { type: 'full_state'; state: MixerState; undoCount: number }
   | { type: 'param_updated'; stripId: string; path: string; value: unknown; undoCount: number }
   | { type: 'fx_updated'; fxSlots: FxSlotState[] }

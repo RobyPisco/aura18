@@ -365,3 +365,69 @@ test('MIDI Clock with real timers (5 s each): frame callback vs scheduled within
   t.diagnostic(`real scheduled: max=${s.maxMs.toFixed(3)} p99=${s.p99Ms.toFixed(3)} mean=${s.meanMs.toFixed(3)} interval dev max=${s.maxIntervalDevMs.toFixed(3)} ms`);
   assert.ok(s.meanMs < f.meanMs, 'scheduling within the frame is more accurate on average');
 });
+
+/** Resume mid-song through BackingPlayer: returns what the clock port got, with the audio time */
+async function simulateResume(mode: ClockMode, seconds: number, bpm: number, fromSec: number) {
+  const vt = virtualTimer();
+  const s = song({ bpm, durationSec: seconds });
+  const { midi, sent } = await makeService([s], vt.timer, mode);
+  const frames = seconds * OUTPUT_RATE;
+  const mixdown: Mixdown = { pcm: new Float32Array(frames * 2), frames, stems: { base: true, click: false, cue: false }, clickPeak: 0, extraDb: 0 };
+  const sink = fakeSink();
+  const player = new BackingPlayer(sink, async () => mixdown);
+  player.on('transport', (e) => midi.onTransport(e));
+  await player.play(s.id, { base: 'x.wav' }, fromSec);
+  const startFrame = Math.round(fromSec * OUTPUT_RATE);
+  const sentAtFirstCallback: number[] = [];
+  for (let k = 1; ; k++) {
+    vt.advanceTo((k * FRAME * 1000) / OUTPUT_RATE);
+    if (!sink.tick()) break;
+    if (k === 1) sentAtFirstCallback.push(sent.filter((m) => m.port === 'Helix 1').length);
+  }
+  vt.advanceTo(Infinity);
+  const clock = sent.filter((m) => m.port === 'Helix 1').map((m) => ({ ...m, audioSec: startFrame / OUTPUT_RATE + m.t / 1000 }));
+  midi.dispose();
+  return { clock, sentAtFirstCallback: sentAtFirstCallback[0] };
+}
+
+for (const mode of ['frame', 'scheduled'] as const) {
+  test(`MIDI Clock (${mode}) on resume mid-song: Song Position Pointer + Continue, no burst of past ticks`, async () => {
+    for (const [bpm, fromSec] of [
+      [120, 60],
+      [133, 60.013],
+      [97, 181.4],
+    ] as const) {
+      const r = await simulateResume(mode, 200, bpm, fromSec);
+      const tickSec = 60 / (bpm * 24);
+      const firstTick = Math.ceil(fromSec / tickSec - 1e-6);
+      const spp = Math.ceil(firstTick / 6);
+      // SPP (16th notes, 14 bits LSB first) then Continue, never Start
+      assert.deepEqual(r.clock[0].bytes, [0xf2, spp & 0x7f, (spp >> 7) & 0x7f], `${bpm}: SPP`);
+      assert.deepEqual(r.clock[1].bytes, [0xfb], 'Continue');
+      assert.equal(r.clock.filter((m) => m.bytes[0] === MIDI_START).length, 0, 'no Start on resume');
+      // The first audio callback sends at most the ticks of one frame (+ horizon): no flood
+      assert.ok(r.sentAtFirstCallback <= 2 + 3, `${bpm}: ${r.sentAtFirstCallback} bytes after the first 10 ms`);
+      const ticks = r.clock.filter((m) => m.bytes[0] === MIDI_CLOCK);
+      // The first tick is the 16th the SPP points at, sent when the audio gets there
+      const firstAt = ticks[0].audioSec;
+      const due = spp * 6 * tickSec;
+      assert.ok(firstAt >= due - 0.0011 && firstAt <= due + 0.0101 + 0.0011, `${bpm}: first tick at ${firstAt.toFixed(4)} s, due ${due.toFixed(4)} s`);
+      assert.ok(due - fromSec < 6 * tickSec + 1e-9, 'at most one 16th note after the start point');
+      // Then exactly the rest of the song, 24 per beat
+      const expected = Math.ceil((200 * bpm * 24) / 60) - spp * 6;
+      assert.ok(Math.abs(ticks.length - expected) <= 1, `${bpm}: ${ticks.length} ticks vs ${expected}`);
+      assert.equal(r.clock.at(-1)!.bytes[0], MIDI_STOP);
+    }
+  });
+}
+
+test('MIDI Clock: a start from 0 still sends Start + the downbeat (not SPP)', () => {
+  const out: number[][] = [];
+  const c = new MidiClock((b) => out.push(b), { mode: 'frame', frameSec: 0.01 });
+  c.start(120, 10, 0);
+  assert.deepEqual(out, [[MIDI_START], [MIDI_CLOCK]]);
+  out.length = 0;
+  c.start(120, 1000, 600); // 600 s = 1200 beats = 4800 16ths: fits in 14 bits
+  assert.deepEqual(out[0], [0xf2, 4800 & 0x7f, 4800 >> 7]);
+  assert.equal(c.clocksSent, 0);
+});

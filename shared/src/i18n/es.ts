@@ -804,6 +804,7 @@ const es: Record<string, string> = {
   "Nomi dei file: “Titolo - base”, “Titolo - click”, “Titolo - cue”, in WAV o MP3. Brani con basi:": "Nombres de archivo: “Título - base”, “Título - click”, “Título - cue”, en WAV o MP3. Canciones con pistas:",
   "Non cambiare": "No cambiar",
   "Non è un file WAV": "No es un archivo WAV",
+  "Non riesco a salvare il punto di ripresa sul disco ({err}): se AURA si chiude, la ripresa del brano non sarà disponibile. Libera spazio sul disco.": "No puedo guardar el punto de reanudación en el disco ({err}): si AURA se cierra, no se podrá reanudar la canción. Libera espacio en el disco.",
   "Non riesco ad aprire il PDF di questo brano. Prova a caricarlo di nuovo dalla scheda del brano.": "No puedo abrir el PDF de esta canción. Prueba a subirlo de nuevo desde la ficha de la canción.",
   "Non riprendere": "No reanudar",
   "non trovata sul PC (invia il browser)": "no encontrado en el PC (envía el navegador)",

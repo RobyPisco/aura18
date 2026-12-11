@@ -804,6 +804,7 @@ const en: Record<string, string> = {
   "Nomi dei file: “Titolo - base”, “Titolo - click”, “Titolo - cue”, in WAV o MP3. Brani con basi:": "File names: “Title - base”, “Title - click”, “Title - cue”, as WAV or MP3. Songs with backing tracks:",
   "Non cambiare": "Don't change",
   "Non è un file WAV": "Not a WAV file",
+  "Non riesco a salvare il punto di ripresa sul disco ({err}): se AURA si chiude, la ripresa del brano non sarà disponibile. Libera spazio sul disco.": "I can't save the resume point to disk ({err}): if AURA closes, resuming the song won't be possible. Free up disk space.",
   "Non riesco ad aprire il PDF di questo brano. Prova a caricarlo di nuovo dalla scheda del brano.": "I can't open the PDF of this song. Try uploading it again from the song card.",
   "Non riprendere": "Don't resume",
   "non trovata sul PC (invia il browser)": "not found on the PC (the browser sends)",

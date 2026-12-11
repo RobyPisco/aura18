@@ -196,7 +196,31 @@ export class JournalWriter {
   /** Disk time of the writes (thread pool) and time spent on the main thread to request them */
   public readonly stats = { writes: 0, failures: 0, lastDiskMs: 0, maxDiskMs: 0, totalDiskMs: 0, maxMainThreadMs: 0 };
 
-  constructor(private readonly file: string) {}
+  /** False after a write failed, until one succeeds again */
+  private healthy = true;
+
+  /**
+   * @param onHealth called only when writing starts failing (disk full, drive removed) or works
+   * again: a failure repeated at every write is reported once
+   */
+  constructor(
+    private readonly file: string,
+    private readonly onHealth?: (ok: boolean, error?: string) => void,
+  ) {}
+
+  private setHealthy(ok: boolean, error?: string): void {
+    if (ok === this.healthy) return;
+    this.healthy = ok;
+    try {
+      this.onHealth?.(ok, error);
+    } catch {
+      // a broken listener never stops the journal
+    }
+  }
+
+  public isHealthy(): boolean {
+    return this.healthy;
+  }
 
   public write(j: RecoveryJournal): void {
     if (this.closed) return;
@@ -218,8 +242,10 @@ export class JournalWriter {
         this.stats.lastDiskMs = ms;
         this.stats.totalDiskMs += ms;
         this.stats.maxDiskMs = Math.max(this.stats.maxDiskMs, ms);
-      } catch {
+        this.setHealthy(true);
+      } catch (e) {
         this.stats.failures++; // next change writes again
+        this.setHealthy(false, (e as NodeJS.ErrnoException).code ?? (e as Error).message);
       }
     }
     this.inFlight = null;
@@ -249,6 +275,8 @@ export interface RecoveryDeps {
   now?: () => number;
   /** While playing, the position is saved about this often */
   intervalMs?: number;
+  /** The journal cannot be written (false, with the error code) / can again (true); once per change */
+  onWriteHealth?(ok: boolean, error?: string): void;
 }
 
 export class RecoveryManager {
@@ -261,7 +289,7 @@ export class RecoveryManager {
 
   constructor(private readonly deps: RecoveryDeps) {
     this.previous = readJournal(deps.file);
-    this.writer = new JournalWriter(deps.file);
+    this.writer = new JournalWriter(deps.file, deps.onWriteHealth);
   }
 
   private now(): number {

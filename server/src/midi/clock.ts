@@ -1,4 +1,4 @@
-import { MIDI_CLOCK, MIDI_START, MIDI_STOP } from './port.js';
+import { MIDI_CLOCK, MIDI_CONTINUE, MIDI_SONG_POSITION, MIDI_START, MIDI_STOP } from './port.js';
 
 /** Time source and timers (ms). Real: performance.now + setTimeout; tests: a virtual clock */
 export interface ClockTimer {
@@ -35,6 +35,9 @@ export interface MidiClockOptions {
 }
 
 export const PPQN = 24;
+/** Song Position Pointer counts 16th notes: 6 clock ticks each; 14 bits */
+export const TICKS_PER_SPP = 6;
+const MAX_SPP = 0x3fff;
 
 /**
  * MIDI Clock (24 per quarter note) + Start/Stop, driven by the backing track's played position.
@@ -73,20 +76,35 @@ export class MidiClock {
   }
 
   /**
-   * Start at audio position 0: Start, then the first tick (the downbeat).
+   * Start at audio position `fromSec` (0 = top of the song): Start, then the first tick (the downbeat).
+   * Mid-song (resume after a crash): Song Position Pointer + Continue, then the clock from there.
+   * The ticks before the start point are never sent (a burst of thousands of them would take
+   * about a second on a 31.25 kbaud DIN cable and could block the thread feeding the audio).
    * @param durationSec length of the song: no tick at or after its end
    */
-  public start(bpm: number, durationSec = Infinity): boolean {
+  public start(bpm: number, durationSec = Infinity, fromSec = 0): boolean {
     this.cancel();
     if (!(bpm >= 20 && bpm <= 400)) return false;
     this.tickSec = 60 / (bpm * PPQN);
     this.endSec = durationSec;
     this.running = true;
     this.offsets = [];
-    this.send([MIDI_START]);
-    this.send([MIDI_CLOCK]);
-    this.next = 1;
-    this.planned = 1;
+    this.sentCount = 0;
+    if (!(fromSec > 0)) {
+      this.send([MIDI_START]);
+      this.sendClock();
+      this.next = 1;
+      this.planned = 1;
+      return true;
+    }
+    // First 16th note at or after the start point: the devices wait for its tick, which is
+    // sent when the audio gets there (at most one 16th note later), and play from there
+    const firstTick = Math.ceil(fromSec / this.tickSec - 1e-6);
+    const spp = Math.min(MAX_SPP, Math.ceil(firstTick / TICKS_PER_SPP));
+    this.send([MIDI_SONG_POSITION, spp & 0x7f, (spp >> 7) & 0x7f]);
+    this.send([MIDI_CONTINUE]);
+    this.next = spp * TICKS_PER_SPP;
+    this.planned = this.next;
     return true;
   }
 
@@ -128,9 +146,21 @@ export class MidiClock {
         this.timers.delete(this.next);
       }
       this.next++;
-      this.send([MIDI_CLOCK]);
+      this.sendClock();
     }
     if (this.planned < this.next) this.planned = this.next;
+  }
+
+  private sentCount = 0;
+
+  private sendClock(): void {
+    this.sentCount++;
+    this.send([MIDI_CLOCK]);
+  }
+
+  /** Clock bytes actually sent since the last start */
+  public get clocksSent(): number {
+    return this.sentCount;
   }
 
   private cancel(): void {
@@ -145,7 +175,7 @@ export class MidiClock {
     this.send([MIDI_STOP]);
   }
 
-  /** Ticks sent since Start (tests and status) */
+  /** Song position of the next tick (= ticks sent, when started from the top) */
   public get ticksSent(): number {
     return this.next;
   }

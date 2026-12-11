@@ -19,6 +19,8 @@ export interface MidiBackend {
 export const MIDI_CLOCK = 0xf8;
 export const MIDI_START = 0xfa;
 export const MIDI_STOP = 0xfc;
+export const MIDI_CONTINUE = 0xfb;
+export const MIDI_SONG_POSITION = 0xf2;
 
 /** Port of a device: first output whose name contains the device's outputName (case-insensitive) */
 export function matchPort(ports: string[], outputName: string): number {
