@@ -162,6 +162,7 @@ export const App: React.FC = () => {
     backing,
     backingPlay,
     backingStop,
+    backingResume,
     backingRescan,
     backingRepeat,
     backingSettings,
@@ -372,7 +373,7 @@ export const App: React.FC = () => {
               {tr("Monitor")}
             </button>
             <StageView
-              backing={backing}              canControlBacking={canControlBacking}              onBackingPlay={backingPlay}              onBackingStop={backingStop}              onBackingRescan={backingRescan}              show={show}
+              backing={backing}              canControlBacking={canControlBacking}              onBackingPlay={backingPlay}              onBackingStop={backingStop}              onBackingResume={backingResume}              onBackingRescan={backingRescan}              show={show}
               isLocalhost={false}
               stageSync={stageSync}
               onSendStageSync={sendStageSync}
@@ -475,7 +476,7 @@ export const App: React.FC = () => {
 
       {activeTab === 'stage' && show && (
         <StageView
-          backing={backing}          canControlBacking={canControlBacking}          onBackingPlay={backingPlay}          onBackingStop={backingStop}          onBackingRescan={backingRescan}          show={show}
+          backing={backing}          canControlBacking={canControlBacking}          onBackingPlay={backingPlay}          onBackingStop={backingStop}          onBackingResume={backingResume}          onBackingRescan={backingRescan}          show={show}
           isLocalhost={isLocalhost}
           stageSync={stageSync}
           onSendStageSync={sendStageSync}

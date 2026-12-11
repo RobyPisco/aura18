@@ -706,6 +706,24 @@ export interface BackingState {
   announceNext: boolean;
   /** Language of the in-ear voice (one for the whole band) */
   announceLang: Lang;
+  /**
+   * AURA restarted after a crash in the middle of a song: the song is ready at `fromSec`
+   * and waits for a tap ("Riprendi"). Null/absent = nothing to resume.
+   */
+  resume?: BackingResumeOffer | null;
+}
+
+/** Where to pick up a song interrupted by a crash of the server */
+export interface BackingResumeOffer {
+  songId: string;
+  title: string;
+  setlistId: string | null;
+  /** Position reached before the crash (last value saved, at most ~1 s old) */
+  positionSec: number;
+  /** Where playback restarts: a short pre-roll before positionSec, on a bar start when possible */
+  fromSec: number;
+  /** When the position was saved (server time, ms) */
+  savedAt: number;
 }
 
 /** Parts of a profile that can be restored independently */
@@ -819,6 +837,10 @@ export type ClientWsMessage =
   /** Backing tracks: play a song (default: the active one). orce = play despite warnings */
   | ({ type: 'backing_play'; songId?: string; force?: boolean } & TimedCommand)
   | ({ type: 'backing_stop' } & TimedCommand)
+  /** After a crash: play the interrupted song from its resume point (force = despite warnings) */
+  | { type: 'backing_resume'; force?: boolean }
+  /** Forget the resume point */
+  | { type: 'backing_resume_dismiss' }
   | { type: 'backing_rescan' }
   /** Say the last in-ear announcement again */
   | { type: 'backing_repeat_announcement' }

@@ -504,6 +504,11 @@ export function useMixerStore() {
   }, []);
   const backingPlay = useCallback((songId?: string, force?: boolean) => sendTimed({ type: 'backing_play', songId, force }), [sendTimed]);
   const backingStop = useCallback(() => sendTimed({ type: 'backing_stop' }), [sendTimed]);
+  const backingResume = useCallback(
+    (action: 'resume' | 'force' | 'dismiss') =>
+      send(action === 'dismiss' ? { type: 'backing_resume_dismiss' } : { type: 'backing_resume', force: action === 'force' }),
+    [send],
+  );
   const backingRescan = useCallback(() => send({ type: 'backing_rescan' }), [send]);
   const backingRepeat = useCallback(() => send({ type: 'backing_repeat_announcement' }), [send]);
   const backingSettings = useCallback(
@@ -667,6 +672,7 @@ export function useMixerStore() {
     backing,
     backingPlay,
     backingStop,
+    backingResume,
     backingRescan,
     backingRepeat,
     backingSettings,

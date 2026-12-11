@@ -33,6 +33,7 @@ import { MetronomeTimerPanel } from './MetronomeTimerPanel';
 import { MusicStandView } from './MusicStandView';
 import { SetlistPanel, formatDuration } from './SetlistPanel';
 import { BackingBar, type BackingView } from './BackingBar';
+import { ResumeBanner, type ResumeAction } from './ResumeBanner';
 import { TeleprompterView } from './TeleprompterView';
 
 type StageSubTab = 'setlist' | 'stand' | 'prompter' | 'metronome';
@@ -54,6 +55,8 @@ interface StageViewProps {
   onBackingPlay?: (songId?: string, force?: boolean) => void;
   onBackingStop?: () => void;
   onBackingRescan?: () => void;
+  /** After a crash: resume the interrupted song / forget it */
+  onBackingResume?: (action: ResumeAction) => void;
   isLocalhost?: boolean;
   stageSync?: StageLiveSync | null;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
@@ -70,6 +73,7 @@ export const StageView: React.FC<StageViewProps> = ({
   onBackingPlay,
   onBackingStop,
   onBackingRescan,
+  onBackingResume,
   onBackingRepeat,
   onBackingSettings,
   isLocalhost = false,
@@ -231,6 +235,7 @@ export const StageView: React.FC<StageViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-[#090b10]">
+      <ResumeBanner backing={backing} canControl={canControlBacking} onAction={onBackingResume} />
       {autoNotice && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-cyan-950/95 border border-cyan-400/60 text-cyan-200 text-xs font-semibold shadow-2xl flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-cyan-400" />

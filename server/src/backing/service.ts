@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
-import { nextSongText, tk, tx, type BackingState, type Lang, type ShowState, type Song, type Txt } from '@aura18/shared';
+import { nextSongText, tk, tx, type BackingResumeOffer, type BackingState, type Lang, type ShowState, type Song, type Txt } from '@aura18/shared';
 
 export { nextSongText, spokenKey } from '@aura18/shared';
 import { BackingPlayer, type AudioSink } from './player.js';
@@ -52,6 +52,8 @@ export class BackingService extends EventEmitter {
   /** Language of the in-ear voice: one for the whole band */
   private announceLang: Lang = 'it';
   private announceTimer: NodeJS.Timeout | null = null;
+  /** Song interrupted by a crash, ready to be resumed with a tap */
+  private resumeOffer: BackingResumeOffer | null = null;
 
   constructor(private readonly deps: BackingDeps) {
     super();
@@ -143,6 +145,7 @@ export class BackingService extends EventEmitter {
       lastAnnouncement: this.lastAnnouncement,
       announceNext: this.announceNext,
       announceLang: this.announceLang,
+      resume: this.resumeOffer,
     };
   }
 
@@ -152,6 +155,8 @@ export class BackingService extends EventEmitter {
 
   private onPlayerState(): void {
     const playing = this.player?.getState().status === 'playing';
+    // Any start (resume included) settles the crash: the resume point is no longer needed
+    if (playing) this.resumeOffer = null;
     if (playing && !this.ticker) this.ticker = setInterval(() => this.emitState(), 250);
     if (!playing && this.ticker) {
       clearInterval(this.ticker);
@@ -241,7 +246,28 @@ export class BackingService extends EventEmitter {
     if (stems.base || stems.click || stems.cue) void this.player.prepare(songId, stems);
   }
 
-  public async play(songId?: string, force = false): Promise<void> {
+  /** After a crash: offer to resume a song and get it ready at the resume point (null = forget) */
+  public setResumeOffer(offer: BackingResumeOffer | null): void {
+    this.resumeOffer = offer;
+    if (offer && this.player) {
+      const stems = this.stemsFor(offer.songId);
+      if (stems.base || stems.click || stems.cue) void this.player.prepare(offer.songId, stems, offer.fromSec);
+    }
+    this.emitState();
+  }
+
+  public getResumeOffer(): BackingResumeOffer | null {
+    return this.resumeOffer;
+  }
+
+  /** "Riprendi": play the interrupted song from its resume point */
+  public async resume(force = false): Promise<void> {
+    const o = this.resumeOffer;
+    if (!o) return;
+    await this.play(o.songId, force, o.fromSec);
+  }
+
+  public async play(songId?: string, force = false, fromSec = 0): Promise<void> {
     if (!this.player) {
       this.warnings = [tk('Il lettore delle basi non è disponibile su questo computer.')];
       this.emitState();
@@ -270,7 +296,7 @@ export class BackingService extends EventEmitter {
     // Play wins over an announcement not said yet
     this.cancelPendingAnnouncement();
     if (id !== show.activeSongId) this.deps.activateSong(id);
-    await this.player.play(id, stems);
+    await this.player.play(id, stems, fromSec);
     this.preloadNext(id);
   }
 

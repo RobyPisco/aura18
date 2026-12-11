@@ -25,6 +25,12 @@ export interface AudioSink {
   stop(): void;
 }
 
+/** First frame to play for a start at `fromSec` (clamped inside the song) */
+function startFrame(m: Mixdown, fromSec: number): number {
+  if (!(fromSec > 0)) return 0;
+  return Math.min(Math.max(0, m.frames - 1), Math.round(fromSec * OUTPUT_RATE));
+}
+
 /** In-ear voice level when no song with a click is loaded: -12 dBFS peak */
 const VOICE_FALLBACK_PEAK = Math.pow(10, -12 / 20);
 
@@ -118,14 +124,18 @@ export class BackingPlayer extends EventEmitter {
     const key = this.cacheKey(songId, stems);
     const hit = this.cache.get(songId);
     if (hit && hit.key === key) return hit;
-    const loaded: Loaded = { key, ...(await this.mix(stems)) };    this.cache.set(songId, loaded);
+    const loaded: Loaded = { key, ...(await this.mix(stems)) };
+    this.cache.set(songId, loaded);
     // Keep memory bounded: current + next song are enough
     while (this.cache.size > 3) this.cache.delete(this.cache.keys().next().value!);
     return loaded;
   }
 
-  /** Prepare a song so Play is immediate (decoding a 4-minute song takes ~1 s) */
-  public async prepare(songId: string, stems: SongStems): Promise<void> {
+  /**
+   * Prepare a song so Play is immediate (decoding a 4-minute song takes ~1 s).
+   * `fromSec` = where it will start (resume after a crash); the state shows that position.
+   */
+  public async prepare(songId: string, stems: SongStems, fromSec = 0): Promise<void> {
     if (this.state.status === 'playing') {
       await this.load(songId, stems).catch(() => undefined); // preload the next one silently
       return;
@@ -136,8 +146,7 @@ export class BackingPlayer extends EventEmitter {
       const l = await this.load(songId, stems);
       if (token !== this.requestToken) return; // Play or another song came first
       this.current = l;
-      this.framePos = 0;
-      this.playedFrames = 0;
+      this.framePos = this.playedFrames = startFrame(l, fromSec);
       this.set({ status: 'ready', songId, durationSec: l.frames / OUTPUT_RATE, stems: l.stems, message: null });
     } catch (e) {
       if (token !== this.requestToken) return;
@@ -146,7 +155,11 @@ export class BackingPlayer extends EventEmitter {
     }
   }
 
-  public async play(songId: string, stems: SongStems): Promise<boolean> {
+  /**
+   * Play a song, from the start or from `fromSec` (resume after a crash). Click + cue (left) and
+   * backing (right) are interleaved in ONE buffer: starting at frame N keeps them aligned.
+   */
+  public async play(songId: string, stems: SongStems, fromSec = 0): Promise<boolean> {
     if (!this.sink.isAvailable()) {
       this.set({ status: 'error', songId, message: tk('La scheda audio del mixer non è disponibile: controlla il cavo USB e il driver Behringer.') });
       return false;
@@ -162,9 +175,11 @@ export class BackingPlayer extends EventEmitter {
     }
     // Stop (or another Play) pressed while the song was being read: do nothing
     if (token !== this.requestToken) return false;
-    this.current = loaded;    const cur = this.current;
-    this.framePos = 0;
-    this.playedFrames = 0;
+    this.current = loaded;
+    const cur = this.current;
+    this.framePos = this.playedFrames = startFrame(cur, fromSec);
+    /** Starting mid-song: a 10 ms fade-in so the PA gets no pop */
+    let fadeIn = this.framePos > 0 ? FRAME : 0;
     this.set({ status: 'playing', songId, durationSec: cur.frames / OUTPUT_RATE, stems: cur.stems, message: null });
     this.sink.start(
       () => {
@@ -173,6 +188,14 @@ export class BackingPlayer extends EventEmitter {
         const end = Math.min(cur.frames, this.framePos + FRAME);
         chunk.set(cur.pcm.subarray(this.framePos * 2, end * 2));
         this.framePos = end;
+        if (fadeIn) {
+          for (let f = 0; f < fadeIn; f++) {
+            const g = f / fadeIn;
+            chunk[f * 2] *= g;
+            chunk[f * 2 + 1] *= g;
+          }
+          fadeIn = 0;
+        }
         this.mixVoice(chunk);
         return chunk;
       },
