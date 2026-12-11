@@ -13,6 +13,7 @@
   "dependencies": {
     "@aura18/shared": "*",
     "@google/genai": "^3.6.1",
+    "@julusian/midi": "^3.9.0",
     "audify": "^1.10.1",
     "cors": "^2.8.5",
     "express": "^5.1.0",

@@ -166,6 +166,8 @@ export const App: React.FC = () => {
     backingRescan,
     backingRepeat,
     backingSettings,
+    midiStatus,
+    setServerMidi,
     clearSolo,
     setSoloLevel,
     setSoloConfig,
@@ -508,6 +510,8 @@ export const App: React.FC = () => {
             lighting={lighting}
             panels={panels}
             midiDevices={midiDevices}
+            midiStatus={midiStatus}
+            onSetServerMidi={setServerMidi}
             onSavePanelsMidi={async (nextPanels, nextMidi) => {
               setPanels(nextPanels);
               setMidiDevices(nextMidi);

@@ -6,3 +6,4 @@ export * from './chords.js';
 export * from './monitorGroups.js';
 export * from './announce.js';
 export * from './i18n/index.js';
+export * from './midi.js';

@@ -4,6 +4,7 @@ import { nextSongText, tk, tx, type BackingResumeOffer, type BackingState, type 
 
 export { nextSongText, spokenKey } from '@aura18/shared';
 import { BackingPlayer, type AudioSink } from './player.js';
+export type { TransportEvent } from './player.js';
 import type { Mixdown } from './mixdown.js';
 import type { SpeechEngine } from './tts.js';
 import { scanBackingDir, type BackingScan, type SongStems } from './library.js';
@@ -79,6 +80,8 @@ export class BackingService extends EventEmitter {
       this.player = new BackingPlayer(sink, this.deps.stemMixer);
       this.player.on('state', () => this.onPlayerState());
       this.player.on('ended', (songId: string) => this.onEnded(songId));
+      // MIDI Clock follows the played audio
+      this.player.on('transport', (e) => this.emit('transport', e));
     }
     this.rescan();
     try {
