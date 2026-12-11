@@ -717,7 +717,7 @@ export interface BackingState {
   /** Problems to fix before playing (e.g. click going to the PA); shown translated */
   warnings: Txt[];
   /** songId -> which stems are in the backing folder */
-  library: Record<string, { base: boolean; click: boolean; cue: boolean }>;
+  library: Record<string, { base: boolean; click: boolean; cue: boolean; /** Length of the longest stem, read from the files (absent = unknown) */ durationSec?: number }>;
   /** WAV files whose title matches no song */
   unmatched: string[];
   folder: string;
@@ -732,6 +732,19 @@ export interface BackingState {
    * and waits for a tap ("Riprendi"). Null/absent = nothing to resume.
    */
   resume?: BackingResumeOffer | null;
+  /**
+   * Play pressed and not playing yet (checks, decoding): the show is already locked, as if the
+   * song were playing. Null/absent = no Play in progress.
+   */
+  startingSongId?: string | null;
+  /**
+   * Song chosen (with a hold) while another one plays: it comes next, instead of the setlist's
+   * next song, when the current one ends or is stopped. Nothing of it (scene, Program Change,
+   * tempo) is recalled until then. Null/absent = the setlist order.
+   */
+  cuedNextSongId?: string | null;
+  /** Setlist of the cued song when it is not the active one (it becomes active with the song) */
+  cuedNextSetlistId?: string | null;
 }
 
 /**
@@ -741,6 +754,17 @@ export interface BackingState {
 export interface ShowLockedResponse {
   error: 'show_locked';
   playingSongId: string | null;
+}
+
+/**
+ * POST /api/show/activate with `confirm: true` while a backing track plays (or is starting):
+ * HTTP 200, the song is QUEUED as the next one (BackingState.cuedNextSongId), nothing changes
+ * now. Cancel with POST /api/show/cue-next { songId: null } or the WS 'backing_cue_next'.
+ */
+export interface ShowCuedResponse {
+  show: ShowState;
+  cuedNextSongId: string;
+  activeSong: Song | null;
 }
 
 /** Where to pick up a song interrupted by a crash of the server */
@@ -881,6 +905,8 @@ export type ClientWsMessage =
   | { type: 'backing_repeat_announcement' }
   /** At the end of a song, announce the next one in the in-ears */
   | { type: 'backing_settings'; announceNext?: boolean; announceLang?: Lang }
+  /** Queue a song as the next one while a song plays (null = cancel, back to the setlist order) */
+  | { type: 'backing_cue_next'; songId: string | null; setlistId?: string | null }
   /** "MIDI dal PC": the server sends the song cues and the clock */
   | { type: 'midi_settings'; serverMidi: boolean };
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LANGUAGES, type BackingState, type Lang, type Song } from '@aura18/shared';
-import { AlertTriangle, FolderOpen, Loader2, Megaphone, Play, RefreshCw, RotateCcw, Square, WifiOff } from 'lucide-react';
+import { AlertTriangle, FolderOpen, Loader2, Megaphone, Play, RefreshCw, RotateCcw, Square, WifiOff, X } from 'lucide-react';
 import { formatDuration } from './SetlistPanel';
 import { HoldButton } from './HoldButton';
 import type { ResumeAction } from './ResumeBanner';
@@ -54,13 +54,15 @@ interface BackingBarProps {
   onSettings?: (s: { announceNext?: boolean; announceLang?: Lang }) => void;
   /** Slimmer version over the music stand and the teleprompter (the lyrics need the room) */
   compact?: boolean;
+  /** Cancel the song cued as next (back to the setlist order) */
+  onCancelCue?: () => void;
 }
 
 /**
  * Backing tracks transport for the stage (StageTraxx style): big hold-to-start Play and
  * hold-to-stop Stop, the song playing, the next one, time left, bar/beat and progress.
  */
-export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, titleOf, songOf, nextSongOf, canControl, onPlay, onResume, offline = false, staleSince = null, onStop, onRescan, onRepeat, onSettings, compact = false }) => {
+export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, titleOf, songOf, nextSongOf, canControl, onPlay, onResume, offline = false, staleSince = null, onStop, onRescan, onRepeat, onSettings, compact = false, onCancelCue }) => {
   const [now, setNow] = useState(() => Date.now());
   const [hold, setHold] = useState(0); // 0..1 while holding Play/Stop
   const holdStart = useRef<number | null>(null);
@@ -103,7 +105,9 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
   if (!backing) return null;
   const songId = playing || loading ? (backing.songId ?? activeSong?.id) : activeSong?.id;
   const song = songId ? (songOf?.(songId) ?? (activeSong?.id === songId ? activeSong : undefined)) : undefined;
-  const next = songId ? (nextSongOf?.(songId) ?? null) : null;
+  // A song chosen (held) during this one comes next, whatever the setlist order
+  const cued = backing.cuedNextSongId && backing.cuedNextSongId !== songId ? (songOf?.(backing.cuedNextSongId) ?? null) : null;
+  const next = cued ?? (songId ? (nextSongOf?.(songId) ?? null) : null);
   const stems = songId ? backing.library[songId] : undefined;
   const hasStems = Boolean(stems && (stems.base || stems.click || stems.cue));
   // Offline: the last position we know, not a guess that keeps running
@@ -230,10 +234,27 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
             {songId ? titleOf(songId) : tr("Basi")}
           </div>
           {next && (
-            <div className={`${compact ? 'text-base sm:text-lg' : 'text-lg sm:text-2xl'} font-bold text-stage-next truncate leading-tight`}>
-              <span className="text-stage-muted font-bold uppercase text-xs sm:text-sm tracking-wide mr-1.5">{tr("Prossimo")}</span>
-              {next.title}
-              {next.key && <span className="text-amber-200/75 font-bold"> · {next.key}</span>}
+            <div className={`${compact ? 'text-base sm:text-lg' : 'text-lg sm:text-2xl'} font-bold text-stage-next leading-tight flex items-center gap-1.5 min-w-0`} data-testid="backing-next">
+              {cued ? (
+                <span className="shrink-0 px-1.5 py-px rounded bg-stage-next text-black font-extrabold uppercase text-xs sm:text-sm tracking-wide">{tr("Prossimo (scelto)")}</span>
+              ) : (
+                <span className="shrink-0 text-stage-muted font-bold uppercase text-xs sm:text-sm tracking-wide">{tr("Prossimo")}</span>
+              )}
+              <span className="truncate min-w-0">
+                {next.title}
+                {next.key && <span className="text-amber-200/75 font-bold"> · {next.key}</span>}
+              </span>
+              {cued && onCancelCue && (
+                <button
+                  type="button"
+                  onClick={onCancelCue}
+                  className="shrink-0 h-8 w-8 rounded-lg border border-amber-400/50 text-amber-200 hover:bg-amber-500/15 flex items-center justify-center cursor-pointer"
+                  aria-label={tr("Annulla il prossimo scelto: {title}", { title: next.title })}
+                  title={tr("Torna all'ordine della scaletta")}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           )}
         </div>

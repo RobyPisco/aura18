@@ -25,6 +25,7 @@ import type {
   StageLiveSync,
   Lang,
 } from '@aura18/shared';
+import { LINK_SILENCE_MS, linkUsableForCommand } from '@aura18/shared';
 
 function getOrCreateDeviceId(): string {
   const key = 'aura18.deviceId.v1';
@@ -98,8 +99,11 @@ export function reconnectDelay(attempt: number, rand: () => number = Math.random
   const base = attempt === 0 ? 300 : Math.min(10_000, 1000 * 2 ** (attempt - 1));
   return Math.round(base * (0.7 + rand() * 0.6));
 }
-/** The server sends something at least every 5 s (heartbeat): silence longer than this = dead link */
-const STALE_MS = 10_000;
+/**
+ * The server sends something at least every HEARTBEAT_MS (5 s): silence longer than 2.5
+ * heartbeats on an open socket = dead link (two lost heartbeats in a Wi-Fi hiccup are tolerated)
+ */
+const STALE_MS = LINK_SILENCE_MS;
 /** A Play/Stop older than this is dropped by the server, so it can never happen "later" */
 const COMMAND_TTL_MS = 2500;
 
@@ -497,7 +501,8 @@ export function useMixerStore() {
   const sendTimed = useCallback((msg: Extract<ClientWsMessage, { type: 'backing_play' | 'backing_stop' }>): boolean => {
     const kind: CommandNotice['kind'] = msg.type === 'backing_play' ? 'play' : 'stop';
     const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN || Date.now() - lastMessageAtRef.current > 6000) {
+    // Refused at once when the socket is not open; on an open one, up to 2.5 heartbeats of silence are tolerated
+    if (!ws || !linkUsableForCommand(ws.readyState === WebSocket.OPEN, lastMessageAtRef.current, Date.now())) {
       setCommandNotice({ kind, reason: 'offline', at: Date.now() });
       return false;
     }

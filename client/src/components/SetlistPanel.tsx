@@ -38,6 +38,12 @@ interface SetlistPanelProps {
   onLockedTap?: () => void;
   /** Performance mode: no edit, delete, reorder or setlist switching on the stage screen */
   performanceMode?: boolean;
+  /** Song chosen (held) while another plays: it comes next instead of the setlist order */
+  cuedNextId?: string | null;
+  /** Cancel the cued song (back to the setlist order) */
+  onCancelCue?: () => void;
+  /** Real lengths of the backing files by songId (shown instead of the typed duration) */
+  stemDurations?: Record<string, number | undefined>;
 }
 
 async function post(url: string, body: unknown, method = 'POST') {
@@ -56,7 +62,12 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
   locked = false,
   onLockedTap,
   performanceMode = false,
+  cuedNextId = null,
+  onCancelCue,
+  stemDurations,
 }) => {
+  /** Length shown for a song: its backing files when known, else what was typed */
+  const durationOf = (s: Song) => stemDurations?.[s.id] || s.durationSec || 0;
   const editable = !performanceMode;
   const [creating, setCreating] = useState<string | null>(null);
   const [editing, setEditing] = useState<Pick<Setlist, 'name' | 'date' | 'venue'> | null>(null);
@@ -123,11 +134,11 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
   };
 
   // Durations: whole setlist and each block between dividers
-  const total = setlistSongs.reduce((sum, s) => sum + (s.durationSec || 0), 0);
+  const total = setlistSongs.reduce((sum, s) => sum + durationOf(s), 0);
   const blockDuration = (fromIdx: number) => {
     const next = markers.find((m) => m.index > fromIdx);
     const end = next ? next.index : setlistSongs.length;
-    return setlistSongs.slice(fromIdx, end).reduce((sum, s) => sum + (s.durationSec || 0), 0);
+    return setlistSongs.slice(fromIdx, end).reduce((sum, s) => sum + durationOf(s), 0);
   };
 
   const print = () => {
@@ -140,7 +151,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
         rows.push(`<tr><td colspan="4" style="padding:14px 8px 6px;font-weight:bold;font-size:15px;border-bottom:1px solid #999;">${escapeHtml(m.label)} <span style="font-weight:normal;color:#666;">${formatDuration(blockDuration(m.index))}</span></td></tr>`);
       }
       rows.push(
-        `<tr><td style="padding:8px;font-weight:bold;">${i + 1}.</td><td style="padding:8px;font-weight:bold;font-size:18px;">${escapeHtml(s.title)}</td><td style="padding:8px;color:#555;">${escapeHtml(s.artist)}</td><td style="padding:8px;font-family:monospace;white-space:nowrap;">${escapeHtml(s.key)} · ${s.bpm} BPM · ${formatDuration(s.durationSec || 0)}</td></tr>`,
+        `<tr><td style="padding:8px;font-weight:bold;">${i + 1}.</td><td style="padding:8px;font-weight:bold;font-size:18px;">${escapeHtml(s.title)}</td><td style="padding:8px;color:#555;">${escapeHtml(s.artist)}</td><td style="padding:8px;font-family:monospace;white-space:nowrap;">${escapeHtml(s.key)} · ${s.bpm} BPM · ${formatDuration(durationOf(s))}</td></tr>`,
       );
     });
     for (const m of markers.filter((mk) => mk.index >= setlistSongs.length)) {
@@ -356,7 +367,8 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
         <div className="flex flex-col gap-2">
           {setlistSongs.map((song, idx) => {
             const isActive = activeSong?.id === song.id;
-            const isNext = activeIdx >= 0 && idx === activeIdx + 1;
+            const isCued = Boolean(cuedNextId) && song.id === cuedNextId && !isActive;
+            const isNext = cuedNextId ? isCued : activeIdx >= 0 && idx === activeIdx + 1;
             const isDone = activeIdx >= 0 && idx < activeIdx;
             return (
               <React.Fragment key={`${song.id}-${idx}`}>
@@ -395,13 +407,17 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                 >
                   {editable && <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab hidden sm:block" aria-hidden />}
                   <HoldButton
-                    holdMs={locked && !isActive ? SONG_CHANGE_HOLD_MS : 0}
-                    onConfirm={() => onActivateSong(song, locked)}
+                    holdMs={locked && !isActive && !isCued ? SONG_CHANGE_HOLD_MS : 0}
+                    scrollable
+                    onConfirm={() => {
+                      if (isCued) return; // already the next one
+                      onActivateSong(song, locked);
+                    }}
                     onShortPress={onLockedTap}
-                    holdingLabel={<span className="text-base sm:text-lg font-extrabold text-white">{tr("Tieni premuto…")} {song.title}</span>}
+                    holdingLabel={<span className="text-base sm:text-lg font-extrabold text-white">{tr("Tieni premuto: sarà il prossimo…")} {song.title}</span>}
                     fillClassName="bg-cyan-400/25"
                     innerClassName="flex items-center gap-3 min-w-0"
-                    title={locked && !isActive ? tr("Base in riproduzione: tieni premuto per cambiare brano") : undefined}
+                    title={locked && !isActive && !isCued ? tr("Base in riproduzione: tieni premuto per sceglierlo come prossimo brano") : undefined}
                     className="flex-1 self-stretch text-left flex items-center gap-3 cursor-pointer min-w-0 rounded-lg"
                   >
                     <span className={`w-9 h-9 rounded-lg border flex items-center justify-center text-sm font-mono-num font-bold shrink-0 ${isActive ? 'bg-stage-now text-black border-stage-now' : 'bg-stage-bg border-stage-line text-cyan-300'}`}>
@@ -411,12 +427,27 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                       <div className={`font-extrabold truncate leading-tight ${isActive ? 'text-lg sm:text-xl text-white' : 'text-base sm:text-lg text-slate-100'}`}>{song.title}</div>
                       <div className="text-xs text-stage-muted truncate">
                         {isActive && <span className="mr-1.5 px-1.5 py-px rounded bg-stage-now/20 text-stage-now text-[10px] font-extrabold uppercase tracking-wider">{tr("Ora")}</span>}
-                        {isNext && <span className="mr-1.5 px-1.5 py-px rounded bg-stage-next/15 text-stage-next text-[10px] font-extrabold uppercase tracking-wider">{tr("Prossimo")}</span>}
+                        {isNext && (
+                          <span className={`mr-1.5 px-1.5 py-px rounded text-[10px] font-extrabold uppercase tracking-wider ${isCued ? 'bg-stage-next text-black' : 'bg-stage-next/15 text-stage-next'}`} data-testid={isCued ? 'cued-next-badge' : undefined}>
+                            {isCued ? tr("Prossimo (scelto)") : tr("Prossimo")}
+                          </span>
+                        )}
                         {song.artist} · <span className="font-mono-num text-cyan-300">{song.key}</span> · <span className="font-mono-num">{song.bpm} BPM</span> ·{' '}
-                        <span className="font-mono-num">{formatDuration(song.durationSec || 0)}</span>
+                        <span className="font-mono-num">{formatDuration(durationOf(song))}</span>
                       </div>
                     </div>
                   </HoldButton>
+                  {isCued && onCancelCue && (
+                    <button
+                      type="button"
+                      onClick={onCancelCue}
+                      className="shrink-0 h-10 px-2.5 rounded-lg border border-amber-400/50 text-amber-200 hover:bg-amber-500/15 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      aria-label={tr("Annulla il prossimo scelto: {title}", { title: song.title })}
+                      title={tr("Torna all'ordine della scaletta")}
+                    >
+                      <X className="w-4 h-4" /> {tr("Annulla")}
+                    </button>
+                  )}
                   {editable && <div className="flex items-center gap-0.5 shrink-0">
                     <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="w-9 h-10 sm:w-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} su", { title: song.title })}>
                       <ArrowUp className="w-4 h-4" />

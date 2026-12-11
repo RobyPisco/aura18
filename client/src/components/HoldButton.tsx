@@ -16,13 +16,24 @@ interface HoldButtonProps {
   onShortPress?: () => void;
   /** Classes of the content wrapper (hold mode) */
   innerClassName?: string;
+  /**
+   * Inside a scrolling list: the page keeps native vertical scrolling (touch-action: pan-y) and
+   * the hold is a long press. A finger that moves more than SCROLL_SLOP_PX, or a scroll the
+   * browser takes over, cancels it (no short-press either).
+   */
+  scrollable?: boolean;
   children: React.ReactNode;
 }
 
+/** Movement that turns a long press into a scroll (cancels the hold) */
+export const SCROLL_SLOP_PX = 10;
+
 /** A button that, when holdMs > 0, fires only after being held (fill shows the progress) */
-export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disabled, className = '', fillClassName = 'bg-white/30', title, holdingLabel, onShortPress, innerClassName = 'flex items-center gap-1.5 min-w-0', children, ...rest }) => {
+export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disabled, className = '', fillClassName = 'bg-white/30', title, holdingLabel, onShortPress, innerClassName = 'flex items-center gap-1.5 min-w-0', scrollable = false, children, ...rest }) => {
   const [hold, setHold] = useState(0);
   const start = useRef<number | null>(null);
+  /** Where the finger went down (scrollable mode) */
+  const origin = useRef<{ x: number; y: number; id: number } | null>(null);
   const raf = useRef<number | null>(null);
   /** Always the latest callback: props can change while the finger is down */
   const confirmRef = useRef(onConfirm);
@@ -35,6 +46,7 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
 
   const cancel = () => {
     start.current = null;
+    origin.current = null;
     if (raf.current) cancelAnimationFrame(raf.current);
     raf.current = null;
     setHold(0);
@@ -55,6 +67,22 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
     raf.current = requestAnimationFrame(step);
   };
   useEffect(() => cancel, []);
+  // Safety net: the end of the touch is seen even if it never reaches the button (scroll taken
+  // over by the browser, node re-rendered): a hold can never complete with no finger down
+  useEffect(() => {
+    if (hold <= 0) return;
+    const end = (e: PointerEvent) => {
+      const o = origin.current;
+      if (o && o.id !== e.pointerId) return;
+      if (start.current !== null) cancel();
+    };
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('pointerup', end);
+    return () => {
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('pointerup', end);
+    };
+  }, [hold > 0]);
   useEffect(() => {
     if (disabled || holdMs <= 0) cancel();
   }, [disabled, holdMs]);
@@ -73,8 +101,16 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
       title={title}
       aria-label={rest['aria-label']}
       onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
+        if (scrollable) {
+          // No pointer capture: the browser must stay free to scroll the list
+          origin.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        } else e.currentTarget.setPointerCapture(e.pointerId);
         begin();
+      }}
+      onPointerMove={(e) => {
+        const o = origin.current;
+        if (!o || o.id !== e.pointerId || start.current === null) return;
+        if (Math.hypot(e.clientX - o.x, e.clientY - o.y) > SCROLL_SLOP_PX) cancel(); // it is a scroll
       }}
       onPointerUp={release}
       onPointerCancel={cancel}
@@ -87,10 +123,13 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
       }}
       onKeyUp={release}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative overflow-hidden touch-none select-none ${className}`}
+      className={`relative overflow-hidden ${scrollable ? 'touch-pan-y' : 'touch-none'} select-none [-webkit-touch-callout:none] ${className}`}
     >
       <span className={`absolute inset-y-0 left-0 pointer-events-none ${fillClassName}`} style={{ width: `${hold * 100}%` }} aria-hidden />
-      <span className={`relative ${innerClassName}`}>{hold > 0 && holdingLabel ? holdingLabel : children}</span>
+      {/* pointer-events-none: the finger's target is always the button itself. The label swaps to
+          holdingLabel under the finger; a touched node removed from the page would receive the
+          pointercancel of a scroll and the hold would go on by itself */}
+      <span className={`relative pointer-events-none ${innerClassName}`}>{hold > 0 && holdingLabel ? holdingLabel : children}</span>
     </button>
   );
 };

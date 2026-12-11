@@ -66,13 +66,21 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
     activeIdx >= 0 && activeIdx < setlistSongs.length - 1 ? setlistSongs[activeIdx + 1] : null;
 
   const activateSongWithMidi = async (song: Song) => {
-    const r = await fetch('/api/show/activate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ activeSetlistId: activeSetlist?.id ?? null, activeSongId: song.id }),
-    });
-    const d = await r.json();
+    let r: Response;
+    try {
+      r = await fetch('/api/show/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activeSetlistId: activeSetlist?.id ?? null, activeSongId: song.id }),
+      });
+    } catch {
+      return; // AURA not reachable: nothing changed, nothing sent
+    }
+    const d = await r.json().catch(() => ({}));
     if (d.show) onRefreshShow(d.show);
+    // Refused (409 show_locked while the backing plays) or only queued as the next song: the
+    // gear must keep the sounds of the song being played, no Program Change now
+    if (!r.ok || d.error || d.cuedNextSongId || (d.activeSong && d.activeSong.id !== song.id)) return;
 
     // Per-song Program Change / Helix Snapshot via WebMIDI: only for devices the PC cannot
     // reach itself ("MIDI dal PC" sends the others on activation; never twice)

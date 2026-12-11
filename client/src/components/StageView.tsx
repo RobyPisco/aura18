@@ -163,15 +163,37 @@ export const StageView: React.FC<StageViewProps> = ({
     .filter((s): s is Song => Boolean(s));
 
   const activeSong = show.songs.find((s) => s.id === show.activeSongId) ?? setlistSongs[0] ?? null;
+  /** Real lengths of the backing files, when the server could read them */
+  const stemDurations = React.useMemo(() => {
+    const out: Record<string, number | undefined> = {};
+    for (const [id, l] of Object.entries(backing?.library ?? {})) if (l.durationSec) out[id] = l.durationSec;
+    return out;
+  }, [backing?.library]);
   /** Lyrics and stand follow the backing tracks while they play the song on screen */
   const backingFollows = Boolean(backing && backing.status === 'playing' && backing.songId === activeSong?.id);
   const activeIdx = activeSong ? setlistSongs.findIndex((s) => s.id === activeSong.id) : -1;
   const prevSong = activeIdx > 0 ? setlistSongs[activeIdx - 1] : null;
-  const nextSong = activeIdx >= 0 && activeIdx < setlistSongs.length - 1 ? setlistSongs[activeIdx + 1] : null;
+  /** Song chosen (held) while another plays: it comes next instead of the setlist order */
+  const cuedNext = backing?.cuedNextSongId ? (show.songs.find((s) => s.id === backing.cuedNextSongId) ?? null) : null;
+  const nextSong = cuedNext && cuedNext.id !== activeSong?.id ? cuedNext : activeIdx >= 0 && activeIdx < setlistSongs.length - 1 ? setlistSongs[activeIdx + 1] : null;
 
-  /** Backing tracks playing: the show is locked (song change only with a hold, no editing) */
-  const showLocked = backing?.status === 'playing';
-  const performanceMode = manualLock || showLocked;
+  /**
+   * Backing tracks playing, or Play pressed and still starting (checks, decoding): the show is
+   * locked (a hold only queues the next song, no editing)
+   */
+  const showLocked = backing?.status === 'playing' || Boolean(backing?.startingSongId);
+  /** Also no editing right after a crash, while the resume offer waits */
+  const performanceMode = manualLock || showLocked || Boolean(backing?.resume);
+
+  const cancelCue = async () => {
+    try {
+      const r = await fetch('/api/show/cue-next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ songId: null }) });
+      if (!r.ok) throw new Error(String(r.status));
+      flashLockNotice(tr("Prossimo brano: di nuovo l'ordine della scaletta."));
+    } catch {
+      flashLockNotice(tr("AURA non raggiungibile: scelta non annullata."), 'warn');
+    }
+  };
 
   /**
    * held: the user held the control on purpose. Only then, while the backing plays, is the change
@@ -180,7 +202,7 @@ export const StageView: React.FC<StageViewProps> = ({
   const activateSong = async (song: Song, held = false) => {
     if (showLocked && song.id === activeSong?.id) return;
     if (showLocked && !held) {
-      flashLockNotice(tr("Base in riproduzione: tieni premuto il brano per cambiarlo."));
+      flashLockNotice(tr("Base in riproduzione: tieni premuto un brano per sceglierlo come prossimo."));
       return;
     }
     let r: Response;
@@ -213,6 +235,12 @@ export const StageView: React.FC<StageViewProps> = ({
       return;
     }
     if (d.show) onRefreshShow(d.show);
+    if (d.cuedNextSongId) {
+      // Queued: the song playing goes on, nothing of the chosen one was recalled yet
+      const title = show.songs.find((s) => s.id === d.cuedNextSongId)?.title ?? song.title;
+      flashLockNotice(tr("“{title}” sarà il prossimo brano (alla fine di questo o con Stop).", { title }), 'info', 4500);
+      return;
+    }
     const notes: string[] = [];
     if (song.snapshotId) notes.push('Snapshot XR18 caricato');
     if (song.syncDelayBpm) notes.push(`Delay sincronizzato a ${song.bpm} BPM`);
@@ -518,6 +546,7 @@ export const StageView: React.FC<StageViewProps> = ({
           onRescan={onBackingRescan}
           onRepeat={onBackingRepeat}
           onSettings={onBackingSettings}
+          onCancelCue={cancelCue}
           compact={subTab === 'stand' || subTab === 'prompter'}
         />
       )}
@@ -586,15 +615,20 @@ export const StageView: React.FC<StageViewProps> = ({
               onActivateSong={activateSong}
               onRefreshShow={onRefreshShow}
               locked={showLocked}
-              onLockedTap={() => flashLockNotice(tr("Base in riproduzione: tieni premuto il brano per cambiarlo."))}
+              onLockedTap={() => flashLockNotice(tr("Base in riproduzione: tieni premuto un brano per sceglierlo come prossimo."))}
               performanceMode={performanceMode}
+              cuedNextId={cuedNext?.id ?? null}
+              onCancelCue={cancelCue}
+              stemDurations={stemDurations}
             />
             {performanceMode && (
               <p className="lg:col-span-12 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" />
                 {showLocked && !manualLock
                   ? tr("Modalità concerto: modifiche nascoste mentre suona la base.")
-                  : tr("Modalità concerto: modifiche nascoste. Tocca “Concerto” in alto per sbloccare.")}
+                  : backing?.resume && !manualLock
+                    ? tr("Modalità concerto: modifiche nascoste finché la ripresa del brano è in attesa.")
+                    : tr("Modalità concerto: modifiche nascoste. Tocca “Concerto” in alto per sbloccare.")}
               </p>
             )}
             {/* Right: Repertoire & Song Editor */}

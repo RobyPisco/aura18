@@ -1,4 +1,4 @@
-import { tk, tx, type Lang } from '@aura18/shared';
+import { HEARTBEAT_MS, tk, tx, type Lang } from '@aura18/shared';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,8 @@ import { WebSocketServer, WebSocket } from 'ws';
 import type {
   ClientWsMessage,
   ServerWsMessage,
+  ShowCuedResponse,
+  ShowLockedResponse,
   SnapshotScope,
   StageCueMessage,
   StageLiveSync,
@@ -28,7 +30,7 @@ import { MonitorStore } from './monitorStore.js';
 import { SendMuteStore } from './sendMuteStore.js';
 import { ProfileStore, type ProfileIO } from './profileStore.js';
 import { BackingService } from './backing/service.js';
-import { showLockDecision } from './showLock.js';
+import { isShowLocked, showLockDecision } from './showLock.js';
 import { WindowsSpeech } from './backing/tts.js';
 import { createWorkerMixer } from './backing/workerMixer.js';
 import { MidiService } from './midi/service.js';
@@ -145,7 +147,7 @@ const profileStore = new ProfileStore();
 const backing = new BackingService({
   dir: BACKING_DIR,
   getShow: () => setlistStore.getState(),
-  activateSong: (songId) => activateShow(undefined, songId),
+  activateSong: (songId, setlistId) => activateShow(setlistId, songId),
   mixer: {
     isLive: () => engine.getState().connection.mode === 'live' && engine.getState().connection.connected,
     usbReturn: (ch) => engine.getState().channels[ch - 1]?.preamp?.usbReturn ?? null,
@@ -512,16 +514,65 @@ app.post('/api/show/activate', (req, res) => {
   // Show lock: one tap on the setlist mid-song would recall another mixer scene, MIDI and tempo
   const lock = showLockDecision(setlistStore.getState(), backing.getState(), body);
   if (lock.kind === 'refuse') {
-    res.status(409).json({ error: 'show_locked', playingSongId: lock.playingSongId });
+    res.status(409).json({ error: 'show_locked', playingSongId: lock.playingSongId } satisfies ShowLockedResponse);
     return;
   }
   if (lock.kind === 'noop') {
     res.json({ show: setlistStore.getState(), activeSong: setlistStore.getState().songs.find((s) => s.id === activeSongId) ?? null });
     return;
   }
+  if (lock.kind === 'cue') {
+    // Held on purpose while a song plays: queued as the next song, nothing recalled now
+    if (!cueNextSong(lock.songId, lock.setlistId)) {
+      const st = backing.getState();
+      res.status(409).json({ error: 'show_locked', playingSongId: st.startingSongId ?? st.songId } satisfies ShowLockedResponse);
+      return;
+    }
+    const show = setlistStore.getState();
+    res.json({
+      show,
+      cuedNextSongId: backing.getCuedNext()!.songId,
+      activeSong: show.songs.find((s) => s.id === show.activeSongId) ?? null,
+    } satisfies ShowCuedResponse);
+    return;
+  }
+  // A free choice (nothing playing) replaces any song still cued
+  backing.cueNext(null);
   const song = activateShow(activeSetlistId, activeSongId);
   res.json({ show: setlistStore.getState(), activeSong: song });
 });
+/**
+ * Queue a song as the next one (null = cancel). `songId` null with a setlist = its first song.
+ * False when there is nothing to queue.
+ */
+function cueNextSong(songId: string | null, setlistId: string | null): boolean {
+  const show = setlistStore.getState();
+  let id = songId;
+  if (!id && setlistId) id = show.setlists.find((sl) => sl.id === setlistId)?.songIds[0] ?? null;
+  if (!id) return false;
+  return backing.cueNext(id, setlistId);
+}
+
+/** The song cued while one plays: { songId } queues it (needs a song playing), { songId: null } cancels */
+app.post('/api/show/cue-next', (req, res) => {
+  const body = (req.body ?? {}) as { songId?: unknown; setlistId?: unknown };
+  if (body.songId === null || body.songId === undefined) {
+    backing.cueNext(null);
+    res.json({ ok: true, cuedNextSongId: null });
+    return;
+  }
+  if (typeof body.songId !== 'string' || !isShowLocked(backing.getState())) {
+    res.status(400).json({ error: 'not_playing' });
+    return;
+  }
+  const ok = cueNextSong(body.songId, typeof body.setlistId === 'string' ? body.setlistId : null);
+  if (!ok) {
+    res.status(404).json({ error: 'song_not_found' });
+    return;
+  }
+  res.json({ ok: true, cuedNextSongId: backing.getCuedNext()?.songId ?? null });
+});
+
 // --- Sampler ---
 app.get('/api/sampler', (_req, res) => {
   res.json({ sampler: samplerStore.getSampler() });
@@ -1090,6 +1141,10 @@ wss.on('connection', (ws, req) => {
         case 'backing_resume_dismiss':
           backing.setResumeOffer(null);
           break;
+        case 'backing_cue_next':
+          if (msg.songId === null) backing.cueNext(null);
+          else if (typeof msg.songId === 'string' && isShowLocked(backing.getState())) cueNextSong(msg.songId, typeof msg.setlistId === 'string' ? msg.setlistId : null);
+          break;
         case 'backing_rescan':
           backing.rescan();
           break;
@@ -1258,7 +1313,7 @@ wss.on('connection', (ws, req) => {
 });
 
 // Dead tablets are dropped within ~10 s; live pages get the server clock every 5 s
-startHeartbeat(wss, { intervalMs: 5000, heartbeat: heartbeatPayload });
+startHeartbeat(wss, { intervalMs: HEARTBEAT_MS, heartbeat: heartbeatPayload });
 
 // ws re-emits the HTTP server's errors: the port check below decides, never an unhandled crash
 wss.on('error', () => undefined);

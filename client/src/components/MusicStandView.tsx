@@ -892,14 +892,14 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             disabled={!prevSong}
             onConfirm={() => prevSong && onActivateSong(prevSong, true)}
             holdingLabel={tr("Tieni…")}
-            title={songLocked ? tr("Basi in corso: tieni premuto per cambiare brano") : undefined}
+            title={songLocked ? tr("Basi in corso: tieni premuto per scegliere il prossimo brano") : undefined}
             className="max-w-[40%] min-w-0 px-3 sm:px-4 h-12 rounded-xl bg-stage-raised hover:bg-[#1e2940] border border-stage-line disabled:opacity-30 text-slate-200 text-sm font-bold flex items-center gap-1 cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5 shrink-0" /> <span className="truncate">{prevSong ? prevSong.title : tr("Inizio")}</span>
           </HoldButton>
           <span className={`text-xs text-center hidden sm:inline ${songLocked ? 'text-amber-200/80' : 'text-slate-500'}`}>
             {songLocked ? (
-              tr("Basi in corso: tieni premuto per cambiare brano")
+              tr("Basi in corso: tieni premuto per scegliere il prossimo brano")
             ) : (
               <>
                 {tr("Swipe ← → · Pedale (")}{pedalMap.prevSong}/{pedalMap.nextSong}{tr(") · Annotazioni sincronizzate (")}{strokes.length})
@@ -911,7 +911,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             disabled={!nextSong}
             onConfirm={() => nextSong && onActivateSong(nextSong, true)}
             holdingLabel={tr("Tieni…")}
-            title={songLocked ? tr("Basi in corso: tieni premuto per cambiare brano") : undefined}
+            title={songLocked ? tr("Basi in corso: tieni premuto per scegliere il prossimo brano") : undefined}
             className="max-w-[60%] min-w-0 px-3 sm:px-4 h-12 rounded-xl bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-sm sm:text-base font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <span className="text-[11px] uppercase tracking-wide text-cyan-100/80 shrink-0">{nextSong ? tr("Prossimo") : ''}</span>
@@ -944,12 +944,13 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             </div>
             <div className="overflow-y-auto flex flex-col gap-1.5">
               {songLocked && (
-                <p className="text-xs text-amber-200/90 pb-1">{tr("Basi in corso: tieni premuto per cambiare brano")}</p>
+                <p className="text-xs text-amber-200/90 pb-1">{tr("Basi in corso: tieni premuto per scegliere il prossimo brano")}</p>
               )}
               {setlistSongs.map((s, idx) => (
                 <HoldButton
                   key={`${s.id}-${idx}`}
                   holdMs={songLocked && s.id !== activeSong.id ? SONG_CHANGE_HOLD_MS : 0}
+                  scrollable
                   onConfirm={() => {
                     onActivateSong(s, true);
                     setSetlistPopupOpen(false);
@@ -957,7 +958,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                   holdingLabel={<span className="font-bold text-sm">{tr("Tieni…")}</span>}
                   fillClassName="bg-cyan-400/25"
                   innerClassName="flex-1 flex items-center justify-between min-w-0"
-                  className={`px-3 py-2.5 rounded-xl text-left border flex items-center justify-between cursor-pointer ${
+                  className={`shrink-0 px-3 py-2.5 rounded-xl text-left border flex items-center justify-between cursor-pointer ${
                     s.id === activeSong.id
                       ? 'bg-cyan-500/20 border-cyan-400 text-white'
                       : 'bg-[#0b0f18] border-white/10 text-slate-300 hover:text-white'

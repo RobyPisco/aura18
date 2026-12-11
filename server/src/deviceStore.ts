@@ -204,6 +204,7 @@ export class DeviceStore {
       msg.type === 'backing_stop' ||
       msg.type === 'backing_resume' ||
       msg.type === 'backing_resume_dismiss' ||
+      msg.type === 'backing_cue_next' ||
       msg.type === 'backing_rescan' ||
       msg.type === 'backing_repeat_announcement' ||
       msg.type === 'backing_settings'

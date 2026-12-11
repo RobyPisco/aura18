@@ -101,6 +101,8 @@ export class BackingPlayer extends EventEmitter {
   /** Bumped by every stream start/stop: callbacks of an old stream are ignored */
   private session = 0;
   private followOn: FollowOn | null = null;
+  /** Songs that must stay decoded (the one playing, the one coming next) */
+  private pinned: (() => string[]) | null = null;
   private framePos = 0;
   private playedFrames = 0;
   /** Bumped by every prepare/play/stop: a slow file read never overrides a newer command */
@@ -152,6 +154,26 @@ export class BackingPlayer extends EventEmitter {
     this.followOn = fn;
   }
 
+  /**
+   * Songs never dropped from memory to make room for another (the one playing and the one coming
+   * next: a medley's follow-on evicted by a stray prepare would mean a stop, a decode and a
+   * stream reopen at the join). While playing, a prepare of any other song is skipped.
+   */
+  public setPinned(fn: (() => string[]) | null): void {
+    this.pinned = fn;
+  }
+
+  private pinnedIds(): Set<string> {
+    const ids = new Set<string>();
+    try {
+      for (const id of this.pinned?.() ?? []) ids.add(id);
+    } catch {
+      // a broken callback never stops the music
+    }
+    if (this.state.songId) ids.add(this.state.songId);
+    return ids;
+  }
+
   private set(patch: Partial<PlayerState>): void {
     this.state = { ...this.state, ...patch };
     this.emit('state', this.getState());
@@ -197,11 +219,13 @@ export class BackingPlayer extends EventEmitter {
     return promise;
   }
 
-  /** Keep memory bounded: the oldest songs go, never the one playing or prepared */
+  /** Keep memory bounded: the oldest songs go, never the one playing/prepared nor a pinned one */
   private trimCache(): void {
+    if (this.cache.size <= MAX_CACHED_SONGS) return;
+    const keep = this.pinnedIds();
     for (const [id, l] of this.cache) {
       if (this.cache.size <= MAX_CACHED_SONGS) break;
-      if (l !== this.current) this.cache.delete(id);
+      if (l !== this.current && !keep.has(id)) this.cache.delete(id);
     }
   }
 
@@ -218,7 +242,9 @@ export class BackingPlayer extends EventEmitter {
    */
   public async prepare(songId: string, stems: SongStems, fromSec = 0): Promise<void> {
     if (this.state.status === 'playing') {
-      await this.load(songId, stems).catch(() => undefined); // preload the next one silently
+      // Preload the next one silently; any other song would only push out one that is needed
+      if (this.pinned && !this.pinnedIds().has(songId)) return;
+      await this.load(songId, stems).catch(() => undefined);
       return;
     }
     const token = ++this.requestToken;

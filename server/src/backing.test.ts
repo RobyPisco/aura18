@@ -216,7 +216,7 @@ test('Backing service: safety checks, force, medley and normal end of song', asy
     announceDelayMs: 5,
   });
   await svc.init();
-  assert.deepEqual(svc.getState().library.a, { base: true, click: true, cue: true });
+  assert.deepEqual(svc.getState().library.a, { base: true, click: true, cue: true, durationSec: 0.1 }, 'with the real length of the files');
 
   // Click going to the PA: blocked, with a clear reason
   mixer.lr = 1;

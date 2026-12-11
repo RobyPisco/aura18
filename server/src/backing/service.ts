@@ -7,7 +7,7 @@ import { BackingPlayer, type AudioSink } from './player.js';
 export type { TransportEvent } from './player.js';
 import type { Mixdown } from './mixdown.js';
 import type { SpeechEngine } from './tts.js';
-import { scanBackingDir, type BackingScan, type SongStems } from './library.js';
+import { scanBackingDir, stemDurationSec, type BackingScan, type SongStems } from './library.js';
 
 /** Mixer channels of the user's live setup: click + cue on 5 (in-ears only), backing on 6 */
 export const CLICK_CHANNEL = 5;
@@ -16,8 +16,11 @@ export const BASE_CHANNEL = 6;
 export interface BackingDeps {
   dir: string;
   getShow(): ShowState;
-  /** Make a song the active one (same effects as tapping it in the setlist) */
-  activateSong(songId: string): Song | null;
+  /**
+   * Make a song the active one (same effects as tapping it in the setlist). `setlistId`: also
+   * switch to that setlist (a cued song from another setlist)
+   */
+  activateSong(songId: string, setlistId?: string): Song | null;
   /** Mixer facts for the safety checks */
   mixer: {
     isLive(): boolean;
@@ -57,8 +60,17 @@ export class BackingService extends EventEmitter {
   private resumeOffer: BackingResumeOffer | null = null;
   /** Song of a Play being started (checks, decoding): a second Play for it is a duplicate */
   private starting: string | null = null;
+  /** Bumped by every Play and Stop: a Play still in its checks when Stop comes never starts */
+  private playGen = 0;
   /** Problems of the computer itself (e.g. the crash journal cannot be written): until fixed */
   private systemWarnings = new Map<string, Txt>();
+  /**
+   * Song chosen (held) while another one plays: it comes next instead of the setlist's next one.
+   * Nothing of it is recalled until it becomes the active song (end of the song, Stop, medley).
+   */
+  private cued: { songId: string; setlistId: string | null } | null = null;
+  /** Stem lengths read from the file headers, by path (size + mtime: re-read when re-exported) */
+  private durations = new Map<string, { stamp: string; sec: number | null }>();
 
   constructor(private readonly deps: BackingDeps) {
     super();
@@ -87,6 +99,8 @@ export class BackingService extends EventEmitter {
       this.player.on('advanced', (from: string | null, to: string) => this.onAdvanced(from, to));
       // Medleys go on in the same stream, with no gap (the next song is decoded in advance)
       this.player.setFollowOn((songId) => this.medleyNext(songId));
+      // The song playing and the one coming next are never dropped from the decoded songs
+      this.player.setPinned(() => this.pinnedSongs());
       // MIDI Clock follows the played audio
       this.player.on('transport', (e) => this.emit('transport', e));
     }
@@ -138,7 +152,10 @@ export class BackingService extends EventEmitter {
     this.ensureFresh();
     const p = this.player?.getState();
     const library: BackingState['library'] = {};
-    for (const [id, s] of this.scan.bySong) library[id] = { base: !!s.base, click: !!s.click, cue: !!s.cue };
+    for (const [id, s] of this.scan.bySong) {
+      const durationSec = this.songDuration(s);
+      library[id] = { base: !!s.base, click: !!s.click, cue: !!s.cue, ...(durationSec ? { durationSec } : {}) };
+    }
     return {
       supported: this.player !== null,
       outputAvailable: this.player?.isOutputAvailable() ?? false,
@@ -156,7 +173,110 @@ export class BackingService extends EventEmitter {
       announceNext: this.announceNext,
       announceLang: this.announceLang,
       resume: this.resumeOffer,
+      startingSongId: this.starting,
+      cuedNextSongId: this.cued?.songId ?? null,
+      cuedNextSetlistId: this.cued?.setlistId ?? null,
     };
+  }
+
+  /** Length of a song's longest stem (header only, cached per file version); 0 = unknown */
+  private songDuration(s: SongStems): number {
+    let best = 0;
+    for (const f of [s.base, s.click, s.cue]) {
+      if (!f) continue;
+      let stamp = '?';
+      try {
+        const st = fs.statSync(f);
+        stamp = `${st.size}:${st.mtimeMs}`;
+      } catch {
+        continue;
+      }
+      let d = this.durations.get(f);
+      if (!d || d.stamp !== stamp) {
+        d = { stamp, sec: stemDurationSec(f) };
+        this.durations.set(f, d);
+      }
+      if (d.sec && d.sec > best) best = d.sec;
+    }
+    return Math.round(best * 10) / 10;
+  }
+
+  // ---------------------------------------------------------------- next song
+
+  /** The song that comes after `songId`: the cued one, else the setlist's next one */
+  private upcoming(songId: string | null): Song | null {
+    const show = this.deps.getShow();
+    if (this.cued) {
+      const cuedSong = show.songs.find((s) => s.id === this.cued!.songId);
+      if (cuedSong && cuedSong.id !== songId) return cuedSong;
+    }
+    return songId ? this.nextInSetlist(songId) : null;
+  }
+
+  /** Decoded songs that must stay in memory: the one playing and the one coming next */
+  private pinnedSongs(): string[] {
+    const st = this.player?.getState();
+    const current = st?.songId ?? null;
+    const ids = new Set<string>();
+    if (current) ids.add(current);
+    if (this.starting) ids.add(this.starting);
+    for (const id of [current, this.starting]) {
+      const n = id ? this.upcoming(id) : null;
+      if (n) ids.add(n.id);
+    }
+    return [...ids];
+  }
+
+  public getCuedNext(): { songId: string; setlistId: string | null } | null {
+    return this.cued;
+  }
+
+  /**
+   * Queue `songId` as the next song (while a song plays or is starting). No scene, Program
+   * Change or tempo now: those come when it becomes the active song. null = cancel.
+   * Returns false when the song does not exist.
+   */
+  public cueNext(songId: string | null, setlistId: string | null = null): boolean {
+    if (songId === null) {
+      if (this.cued) {
+        this.cued = null;
+        this.emitState();
+        // Back to the setlist order: the setlist's next song is the one to have decoded
+        const cur = this.player?.getState().songId ?? null;
+        if (cur && this.player?.getState().status === 'playing') this.preloadNext(cur);
+      }
+      return true;
+    }
+    const show = this.deps.getShow();
+    if (!show.songs.some((s) => s.id === songId)) return false;
+    this.cued = { songId, setlistId: setlistId && setlistId !== show.activeSetlistId ? setlistId : null };
+    this.emitState();
+    // Decoded while the current song plays (never during a Play being started: a prepare then
+    // would cancel that Play; the start itself preloads the upcoming song)
+    if (this.player?.getState().status === 'playing') this.prepare(songId);
+    return true;
+  }
+
+  /** Make `songId` active; when it is the cued song, with its setlist, and the cue is used up */
+  private activate(songId: string): void {
+    const cue = this.cued;
+    if (cue && cue.songId === songId) {
+      this.cued = null;
+      this.deps.activateSong(songId, cue.setlistId ?? undefined);
+      this.emitState();
+      return;
+    }
+    this.deps.activateSong(songId);
+  }
+
+  /** Tell the band in the in-ears what comes next (after a short pause) */
+  private scheduleAnnouncement(next: Song): void {
+    if (!this.announceNext) return;
+    this.cancelPendingAnnouncement();
+    this.announceTimer = setTimeout(() => {
+      this.announceTimer = null;
+      void this.announce(nextSongText(next, this.announceLang));
+    }, this.deps.announceDelayMs ?? 1200);
   }
 
   private emitState(): void {
@@ -315,15 +435,22 @@ export class BackingService extends EventEmitter {
 
   public async play(songId?: string, force = false, fromSec = 0, opts: { skipCheck?: boolean } = {}): Promise<void> {
     const id = songId ?? this.deps.getShow().activeSongId ?? undefined;
+    // From now until the song plays (or fails) the show is locked: a tap on another song in
+    // this window would start a prepare that cancels this Play
+    const gen = ++this.playGen;
     this.starting = id ?? null;
+    this.emitState();
     try {
-      await this.playNow(id, force, fromSec, opts);
+      await this.playNow(id, force, fromSec, opts, gen);
     } finally {
-      if (this.starting === (id ?? null)) this.starting = null;
+      if (this.playGen === gen && this.starting !== null) {
+        this.starting = null;
+        this.emitState();
+      }
     }
   }
 
-  private async playNow(songId: string | undefined, force: boolean, fromSec: number, opts: { skipCheck?: boolean }): Promise<void> {
+  private async playNow(songId: string | undefined, force: boolean, fromSec: number, opts: { skipCheck?: boolean }, gen: number): Promise<void> {
     if (!this.player) {
       this.warnings = [tk('Il lettore delle basi non è disponibile su questo computer.')];
       this.emitState();
@@ -353,17 +480,45 @@ export class BackingService extends EventEmitter {
         return;
       }
     }
+    // Stop (or another Play) came while the mixer was being checked: this Play is over
+    if (gen !== this.playGen) return;
     // Play wins over an announcement not said yet
     this.cancelPendingAnnouncement();
-    if (id !== show.activeSongId) this.deps.activateSong(id);
+    if (this.cued?.songId === id && id === show.activeSongId) {
+      this.cued = null; // the cued song is the one starting: used up
+    } else if (id !== show.activeSongId) this.activate(id);
     await this.player.play(id, stems, fromSec);
     this.preloadNext(id);
   }
 
-  /** Stop: the song and any voice, at once */
+  /**
+   * Stop: the song and any voice, at once. A song cued while it played becomes the active one
+   * now (with its automations) and is announced.
+   */
   public stop(): void {
     this.cancelPendingAnnouncement();
+    const wasLocked = this.player?.getState().status === 'playing' || this.starting !== null;
+    this.playGen++;
+    if (this.starting !== null) {
+      this.starting = null;
+      this.emitState();
+    }
     this.player?.stop();
+    if (wasLocked && this.cued) {
+      const show = this.deps.getShow();
+      const next = show.songs.find((s) => s.id === this.cued!.songId);
+      if (!next) {
+        this.cued = null;
+        this.emitState();
+        return;
+      }
+      try {
+        this.activate(next.id);
+      } catch {
+        // automations failing never block Stop
+      }
+      this.scheduleAnnouncement(next);
+    }
   }
 
   private nextInSetlist(songId: string): Song | null {
@@ -375,15 +530,15 @@ export class BackingService extends EventEmitter {
   }
 
   private preloadNext(songId: string): void {
-    const next = this.nextInSetlist(songId);
+    const next = this.upcoming(songId);
     if (next) this.prepare(next.id);
   }
 
-  /** The song that follows `songId` with no stop (medley) and has backing tracks, or null */
+  /** The song that follows `songId` with no stop (medley: the cued one first) and has backing tracks, or null */
   private medleyNext(songId: string): { songId: string; stems: SongStems } | null {
     const song = this.deps.getShow().songs.find((s) => s.id === songId);
     if (!song?.continueToNext) return null;
-    const next = this.nextInSetlist(songId);
+    const next = this.upcoming(songId);
     if (!next) return null;
     const stems = this.stemsFor(next.id);
     return stems.base || stems.click || stems.cue ? { songId: next.id, stems } : null;
@@ -393,7 +548,11 @@ export class BackingService extends EventEmitter {
   private onAdvanced(_from: string | null, to: string): void {
     this.cancelPendingAnnouncement();
     try {
-      if (this.deps.getShow().activeSongId !== to) this.deps.activateSong(to);
+      if (this.deps.getShow().activeSongId !== to) this.activate(to);
+      else if (this.cued?.songId === to) {
+        this.cued = null;
+        this.emitState();
+      }
     } catch {
       // the music goes on whatever happens to the automations
     }
@@ -402,21 +561,16 @@ export class BackingService extends EventEmitter {
 
   private onEnded(songId: string): void {
     const song = this.deps.getShow().songs.find((s) => s.id === songId);
-    const next = this.nextInSetlist(songId);
+    // The song cued during this one, else the setlist's next one
+    const next = this.upcoming(songId);
     if (song?.continueToNext && next) {
       // Medley whose next song was not decoded in time: start it now, without the checks
       // (accepted for this show) and without waiting for the mixer
       void this.play(next.id, true, 0, { skipCheck: true });
     } else if (next) {
       // Usual case: stop, get the next song ready and tell the band what comes next
-      this.deps.activateSong(next.id);
-      if (this.announceNext) {
-        this.cancelPendingAnnouncement();
-        this.announceTimer = setTimeout(() => {
-          this.announceTimer = null;
-          void this.announce(nextSongText(next, this.announceLang));
-        }, this.deps.announceDelayMs ?? 1200);
-      }
+      this.activate(next.id);
+      this.scheduleAnnouncement(next);
     }
   }
 }

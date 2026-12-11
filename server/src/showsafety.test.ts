@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { tr, tx, type ShowState } from '@aura18/shared';
+import { HEARTBEAT_MS, LINK_SILENCE_MS, linkUsableForCommand, tr, tx, type ShowState } from '@aura18/shared';
 import { BackingPlayer, FRAME, OUTPUT_RATE, MAX_CACHED_SONGS, type AudioSink, type TransportEvent } from './backing/player.js';
 import { BackingService } from './backing/service.js';
 import { CachedDeviceCheck } from './backing/deviceCheck.js';
 import type { Mixdown } from './backing/mixdown.js';
 import { JournalWriter, RecoveryManager, type RecoveryJournal } from './recovery.js';
-import { showLockDecision } from './showLock.js';
+import { isShowLocked, showLockDecision } from './showLock.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'aura18-safety-'));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -202,10 +202,12 @@ function svcShow() {
 const services: BackingService[] = [];
 after(() => services.forEach((s) => s.dispose()));
 
-async function makeSvc(opts: { lengths?: Record<string, number>; delayMs?: number; mainLrMs?: number } = {}) {
+async function makeSvc(opts: { lengths?: Record<string, number>; delayMs?: number; mainLrMs?: number; medley?: boolean; speech?: boolean } = {}) {
   const dir = tmp();
   for (const t of ['Uno', 'Due', 'Tre']) fs.writeFileSync(path.join(dir, `${t} - base.wav`), '');
   const show = svcShow();
+  if (opts.medley === false) for (const s of show.songs) delete (s as { continueToNext?: boolean }).continueToNext;
+  const spoken: string[] = [];
   const sink = queuedSink(3);
   const calls: string[] = [];
   const mixer = { lrCalls: 0 };
@@ -215,11 +217,13 @@ async function makeSvc(opts: { lengths?: Record<string, number>; delayMs?: numbe
   const svc = new BackingService({
     dir,
     getShow: () => show as never,
-    activateSong: (id) => {
-      activations.push(id);
+    activateSong: (id, setlistId) => {
+      activations.push(setlistId ? `${setlistId}/${id}` : id);
       show.activeSongId = id;
+      if (setlistId) show.activeSetlistId = setlistId;
       return show.songs.find((s) => s.id === id) as never;
     },
+    ...(opts.speech ? { speech: { render: async (t: string) => (spoken.push(t), new Float32Array([0.5])) }, announceDelayMs: 5 } : {}),
     mixer: {
       isLive: () => true,
       usbReturn: () => true,
@@ -234,7 +238,7 @@ async function makeSvc(opts: { lengths?: Record<string, number>; delayMs?: numbe
   });
   services.push(svc);
   await svc.init();
-  return { svc, sink, show, calls, mixer, activations };
+  return { svc, sink, show, calls, mixer, activations, spoken };
 }
 
 test('Medley through the service: gapless, one mixer check for the whole medley, songs activated as heard', async () => {
@@ -342,12 +346,173 @@ test('Show lock: while playing, another song or setlist is refused unless confir
   assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'b' }), { kind: 'refuse', playingSongId: 'a' });
   assert.deepEqual(showLockDecision(show, playing, { activeSetlistId: 'other' }), { kind: 'refuse', playingSongId: 'a' });
   assert.deepEqual(showLockDecision(show, playing, { activeSetlistId: 'other', activeSongId: 'a' }), { kind: 'refuse', playingSongId: 'a' });
-  assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'b', confirm: true }), { kind: 'allow' });
+  assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'b', confirm: true }), { kind: 'cue', songId: 'b', setlistId: null });
   assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'b', confirm: 'yes' }), { kind: 'refuse', playingSongId: 'a' }, 'only a real true');
   assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'a' }), { kind: 'noop' }, 'the song playing: no scene recall');
   assert.deepEqual(showLockDecision(show, playing, { activeSetlistId: 'sl', activeSongId: 'a' }), { kind: 'noop' });
   for (const status of ['idle', 'ready', 'loading', 'error'] as const)
     assert.deepEqual(showLockDecision(show, { status, songId: 'a' }, { activeSongId: 'b' }), { kind: 'allow' }, status);
+});
+
+test('Show lock: a confirmed choice while playing is QUEUED (cue), never applied now', () => {
+  const show = { activeSetlistId: 'sl', activeSongId: 'a' } as Pick<ShowState, 'activeSetlistId' | 'activeSongId'>;
+  const playing = { status: 'playing' as const, songId: 'a' };
+  assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'b', confirm: true }), { kind: 'cue', songId: 'b', setlistId: null });
+  assert.deepEqual(showLockDecision(show, playing, { activeSetlistId: 'sl', activeSongId: 'b', confirm: true }), { kind: 'cue', songId: 'b', setlistId: null });
+  assert.deepEqual(showLockDecision(show, playing, { activeSetlistId: 'other', activeSongId: 'x', confirm: true }), { kind: 'cue', songId: 'x', setlistId: 'other' });
+  assert.deepEqual(showLockDecision(show, playing, { activeSetlistId: 'other', confirm: true }), { kind: 'cue', songId: null, setlistId: 'other' });
+  assert.deepEqual(showLockDecision(show, playing, { activeSongId: 'a', confirm: true }), { kind: 'noop' }, 'the song playing: nothing');
+});
+
+test('Show lock covers a Play being started (checks, decoding), not a plain prepare', () => {
+  const show = { activeSetlistId: 'sl', activeSongId: 'a' } as Pick<ShowState, 'activeSetlistId' | 'activeSongId'>;
+  // Play pressed on "c" (still decoding: the player is "loading" or still "ready" on the old song)
+  for (const status of ['loading', 'ready', 'idle'] as const) {
+    const starting = { status, songId: 'a', startingSongId: 'c' };
+    assert.equal(isShowLocked(starting), true, status);
+    assert.deepEqual(showLockDecision(show, starting, { activeSongId: 'b' }), { kind: 'refuse', playingSongId: 'c' }, status);
+    assert.deepEqual(showLockDecision(show, starting, { activeSongId: 'b', confirm: true }), { kind: 'cue', songId: 'b', setlistId: null });
+    assert.deepEqual(showLockDecision(show, starting, { activeSongId: 'c' }), { kind: 'noop' }, 'the song starting tapped again');
+  }
+  assert.equal(isShowLocked({ status: 'loading', startingSongId: null }), false, 'a prepare (tap when stopped) does not lock');
+});
+
+test('N3: from the Play command on, the backing state says the show is locked; Stop during the checks cancels the Play', async () => {
+  const { svc, sink, mixer } = await makeSvc({ delayMs: 30, mainLrMs: 60 });
+  const states: (string | null | undefined)[] = [];
+  svc.on('state', (st: { startingSongId?: string | null }) => states.push(st.startingSongId));
+  assert.deepEqual(svc.playCommand({ songId: 'c' }), { ok: true });
+  // Synchronously, before any check or decode
+  assert.equal(svc.getState().startingSongId, 'c');
+  assert.equal(isShowLocked(svc.getState()), true);
+  assert.equal(states[0], 'c', 'announced to the apps at once');
+  await sleep(150);
+  assert.equal(svc.getState().status, 'playing');
+  assert.equal(svc.getState().startingSongId, null, 'lock now held by "playing"');
+  assert.equal(isShowLocked(svc.getState()), true);
+  svc.stop();
+  // Stop pressed while the mixer is still being checked: the song never starts
+  const startsBefore = sink.starts;
+  svc.playCommand({ songId: 'a' });
+  await sleep(10);
+  assert.equal(mixer.lrCalls, 2);
+  svc.stop();
+  assert.equal(svc.getState().startingSongId, null);
+  await sleep(150);
+  assert.notEqual(svc.getState().status, 'playing', 'Stop during the checks wins');
+  assert.equal(sink.starts, startsBefore);
+  svc.dispose();
+});
+
+test('N2: a song cued while one plays: no recall now; at the end it becomes active (not the setlist next) and is announced', async () => {
+  const { svc, sink, show, activations, spoken, calls } = await makeSvc({ medley: false, speech: true });
+  await svc.play('a');
+  activations.length = 0;
+  assert.equal(svc.cueNext('c'), true);
+  assert.equal(svc.getState().cuedNextSongId, 'c');
+  assert.deepEqual(activations, [], 'nothing activated: no scene, no Program Change, no tempo');
+  assert.equal(show.activeSongId, 'a');
+  assert.equal(svc.getState().songId, 'a', 'the audio is still "a"');
+  await sleep(5);
+  assert.ok(calls.includes('s3'), 'the cued song is decoded while "a" plays');
+  let guard = 0;
+  while (sink.tick() && guard++ < 1000) await sleep(0);
+  await sleep(40);
+  assert.deepEqual(activations, ['c'], '"c" (cued) follows, not "b"');
+  assert.equal(show.activeSongId, 'c');
+  assert.equal(svc.getState().cuedNextSongId, null, 'cue used up');
+  assert.equal(svc.getState().status, 'ready');
+  assert.equal(spoken.length, 1);
+  assert.match(spoken[0], /Tre/, 'the in-ear announcement names the cued song');
+  svc.dispose();
+});
+
+test('N2: Stop with a cued song makes it active (with its automations) and announces it; cancel = back to the setlist order', async () => {
+  const { svc, show, activations, spoken } = await makeSvc({ medley: false, speech: true });
+  await svc.play('a');
+  activations.length = 0;
+  svc.cueNext('c');
+  svc.stop();
+  await sleep(30);
+  assert.deepEqual(activations, ['c']);
+  assert.equal(show.activeSongId, 'c');
+  assert.equal(svc.getState().cuedNextSongId, null);
+  assert.match(spoken.at(-1) ?? '', /Tre/);
+  // Stop with no cue changes nothing
+  await svc.play('a');
+  activations.length = 0;
+  svc.stop();
+  assert.deepEqual(activations, []);
+  // Cancel: the setlist order again
+  await svc.play('a');
+  svc.cueNext('c');
+  svc.cueNext(null);
+  assert.equal(svc.getState().cuedNextSongId, null);
+  svc.stop();
+  assert.deepEqual(activations, [], 'cancelled: nothing activated by Stop');
+  svc.dispose();
+});
+
+test('N2: a cued song from another setlist becomes active with that setlist', async () => {
+  const { svc, sink, show, activations } = await makeSvc({ medley: false });
+  show.setlists.push({ id: 'sl2', name: 'Bis', songIds: ['c'] });
+  await svc.play('a');
+  activations.length = 0;
+  svc.cueNext('c', 'sl2');
+  assert.equal(svc.getState().cuedNextSetlistId, 'sl2');
+  let guard = 0;
+  while (sink.tick() && guard++ < 1000) await sleep(0);
+  await sleep(10);
+  assert.deepEqual(activations, ['sl2/c']);
+  assert.equal(show.activeSetlistId, 'sl2');
+  svc.dispose();
+});
+
+test('N2 + medley: continueToNext goes gapless into the cued song, not the setlist next', async () => {
+  const { svc, sink, show, activations } = await makeSvc();
+  await svc.play('a'); // a -> b is a medley in the setlist
+  activations.length = 0;
+  svc.cueNext('c');
+  await sleep(10); // "c" decoded while "a" plays
+  let guard = 0;
+  while (sink.tick() && guard++ < 1000) await sleep(0);
+  await sleep(10);
+  assert.equal(sink.starts, 1, 'one stream: gapless into the cued song');
+  assert.deepEqual(activations, ['c']);
+  assert.equal(show.activeSongId, 'c');
+  assert.equal(svc.getState().cuedNextSongId, null);
+  svc.dispose();
+});
+
+test('N4: a prepare during a medley never evicts the follow-on; the join stays gapless', async () => {
+  const { svc, sink, calls } = await makeSvc();
+  await svc.play('a');
+  await sleep(10); // "b" (follow-on) decoded
+  // Someone taps "c" (e.g. an activation that reaches prepare while playing)
+  svc.prepare('c');
+  await sleep(10);
+  assert.ok(!calls.includes('s3'), '"c" is not decoded at all while "a" plays (it is not next)');
+  // Even a direct load of another song cannot push out the pinned ones
+  const player = (svc as unknown as { player: BackingPlayer }).player;
+  await player.load('c', svc.stemsFor('c'));
+  assert.deepEqual(player.cacheInfo().songs.sort(), ['a', 'b'], 'current + follow-on kept');
+  const startsBefore = sink.starts;
+  let guard = 0;
+  while (svc.getState().songId === 'a' && sink.tick() && guard++ < 30) await sleep(0);
+  assert.equal(svc.getState().songId, 'b');
+  assert.equal(svc.getState().status, 'playing');
+  assert.equal(sink.starts, startsBefore, 'no stop/load/play at the join');
+  svc.dispose();
+});
+
+test('Link: Play refused at once on a socket not open; up to 2.5 heartbeats of silence tolerated on an open one', () => {
+  const now = 1_000_000;
+  assert.equal(HEARTBEAT_MS, 5000);
+  assert.ok(LINK_SILENCE_MS >= 2 * HEARTBEAT_MS + 2000, 'two lost heartbeats are tolerated');
+  assert.equal(linkUsableForCommand(true, now - 6000, now), true, '6 s of silence (one lost heartbeat): still fine');
+  assert.equal(linkUsableForCommand(true, now - 11_000, now), true, 'two lost heartbeats: still fine');
+  assert.equal(linkUsableForCommand(true, now - 13_000, now), false, 'more than 2.5 heartbeats: dead');
+  assert.equal(linkUsableForCommand(false, now, now), false, 'socket not open: refused at once');
 });
 
 test('Sound card check: cached, at most every 2 s, never while playing, fresh before Play', async () => {
