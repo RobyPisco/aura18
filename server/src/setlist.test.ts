@@ -93,3 +93,20 @@ test('Setlist dividers (Set/Pausa/Bis) are validated and kept in range', async (
   assert.ok(!store.getState().setlists.some((s) => s.id === sl.id));
   assert.ok(store.getState().songs.some((s) => s.id === a.id), 'songs stay in the repertoire');
 });
+
+test('PDF upload streamed to disk: only real PDFs, no half-written leftovers', async () => {
+  const { Readable } = await import('node:stream');
+  const { SetlistStore } = await import('./setlistStore.js');
+  const store = new SetlistStore();
+  const s = store.upsertSong({ title: 'Streamed' });
+  // Arrives in small pieces, as from the network
+  const pieces = (b: Buffer) => Readable.from([b.subarray(0, 2), b.subarray(2, 3), b.subarray(3)]);
+  const bad = await store.setPdfFromStream(s.id, pieces(Buffer.from('<html>no</html>')));
+  assert.equal(bad.ok, false);
+  assert.equal(store.pdfPath(s.id), null);
+  const ok = await store.setPdfFromStream(s.id, pieces(pdfBytes));
+  assert.ok(ok.ok);
+  assert.ok(fs.readFileSync(store.pdfPath(s.id)!).equals(pdfBytes));
+  assert.deepEqual(fs.readdirSync(path.dirname(store.pdfPath(s.id)!)).filter((f) => f.endsWith('.part')), []);
+  assert.equal((await store.setPdfFromStream('nope', pieces(pdfBytes))).ok, false);
+});

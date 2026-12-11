@@ -7,6 +7,15 @@ import type { SongStems } from './library.js';
 export { OUTPUT_RATE, FRAME, HEADROOM_DB } from './mixdown.js';
 
 /**
+ * 10 ms frames kept queued ahead of what is playing (written by the main thread, played by the
+ * sound card's own thread). It is the time the main thread may be busy before the band hears a
+ * dropout: 300 ms. It does NOT delay Stop (stopping discards the queue, it is never played out)
+ * nor Play (the queue is filled before the stream starts); only a spoken in-ear message over a
+ * playing song starts up to this much later. Measured with server/tools/stress.ts.
+ */
+export const QUEUED_FRAMES = 30;
+
+/**
  * Where the audio goes. The real one writes to the XR18's USB outputs; tests use a fake.
  * `start` pulls interleaved stereo chunks (FRAME frames) until `next` returns null.
  */

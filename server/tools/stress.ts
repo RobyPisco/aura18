@@ -94,10 +94,12 @@ async function writeStems(titles: string[]): Promise<void> {
 let server: ChildProcess | null = null;
 
 async function startServer(): Promise<void> {
-  const entry = path.join(root, 'server/dist/index.js');
+  // --server-root <dir>: measure another build (e.g. an older commit) with this same harness
+  const serverRoot = path.resolve(arg('server-root', root));
+  const entry = path.join(serverRoot, 'server/dist/index.js');
   if (!fs.existsSync(entry)) throw new Error('Build first: npm run build (server/dist/index.js missing)');
-  server = spawn(process.execPath, [entry], {
-    cwd: path.join(root, 'server'),
+  server = spawn(process.execPath, [...(process.env.STRESS_NODE_ARGS ?? '').split(' ').filter(Boolean), entry], {
+    cwd: path.join(serverRoot, 'server'),
     env: {
       ...process.env,
       PORT: String(PORT),
@@ -131,6 +133,7 @@ function rssMb(): number {
 }
 
 interface Stats {
+  queueFrames?: number;
   underruns: number;
   minQueued: number;
   framesPlayed: number;
@@ -138,6 +141,8 @@ interface Stats {
   loopDelay: { maxMs: number; p99Ms: number; p999Ms: number; meanMs: number };
   /** Bytes queued in the server for all WebSocket clients (only in servers that report it) */
   wsBufferedBytes?: number;
+  skipped?: number;
+  dropped?: number;
 }
 
 /** Ask the server for its counters (and reset them) */
@@ -332,7 +337,7 @@ async function main() {
     for (const stop of stops) await stop();
     rows.push({ phase: name, maxMs: s.loopDelay.maxMs, p99Ms: s.loopDelay.p99Ms, p999Ms: s.loopDelay.p999Ms, underruns: s.underruns, minQueued: s.minQueued, rssMb: rssMax, clientMBs: Math.round(mbs * 10) / 10, wsQueuedKb: s.wsBufferedBytes === undefined ? 'n/a' : String(Math.round(s.wsBufferedBytes / 1024)) });
     if (s.clockLate > 5) process.stderr.write(`  (warning: the simulated audio clock itself was late ${s.clockLate} times: machine overloaded)\n`);
-    process.stderr.write(`  ${name}: max ${s.loopDelay.maxMs} ms, p99 ${s.loopDelay.p99Ms} ms, underruns ${s.underruns}, min queue ${s.minQueued}/10, rss ${rssMax} MB\n`);
+    process.stderr.write(`  ${name}: max ${s.loopDelay.maxMs} ms, p99 ${s.loopDelay.p99Ms} ms, underruns ${s.underruns}, min queue ${s.minQueued}/${s.queueFrames ?? 10}, rss ${rssMax} MB\n`);
     await sleep(1000);
     await snapshot();
   };
@@ -354,17 +359,21 @@ async function main() {
   await phase('+song decodes (WAV/MP3)', () => [decodes([songs[1].id, songs[2].id], setlistId)]);
   await phase('ALL at once', () => [churn(), pdfTraffic(songs[3].id), setlistEdits(songs[3].id, setlistId), decodes([songs[1].id, songs[2].id], setlistId)]);
 
-  // Stalled clients still connected? (server should have dropped them)
+  // Stalled clients wake up: did the server drop them? (a paused socket cannot see the close)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const w of stalled) ((w as any)._socket as import('node:net').Socket).resume();
+  await sleep(1500);
   const stalledAlive = stalled.filter((w) => w.readyState === WebSocket.OPEN).length;
+  const fin = await snapshot();
 
-  console.log('\n| phase | loop lag max ms | p99 ms | p99.9 ms | underruns | min queue /10 | server RSS MB | MB/s to clients | WS queued in server KB |');
+  console.log(`\nAudio queue: ${fin.queueFrames ?? 10} x 10 ms frames`);
+  console.log('\n| phase | loop lag max ms | p99 ms | p99.9 ms | underruns | min queued frames | server RSS MB | MB/s to clients | WS queued in server KB |');
   console.log('|---|---|---|---|---|---|---|---|---|');
   for (const r of rows) console.log(`| ${r.phase} | ${r.maxMs} | ${r.p99Ms} | ${r.p999Ms} | ${r.underruns} | ${r.minQueued} | ${r.rssMb} | ${r.clientMBs} | ${r.wsQueuedKb} |`);
-  console.log(`\nStalled sockets still open at the end (client view): ${stalledAlive}/5`);
+  console.log(`\nStalled sockets still open at the end: ${stalledAlive}/5; server-side meters skipped for slow clients: ${fin.skipped ?? 'n/a'}, clients dropped: ${fin.dropped ?? 'n/a'}`);
   console.log(`Backing still playing at the end: ${playing}`);
 
   for (const w of [...clients, ...stalled, control]) w.terminate();
-  server!.kill('SIGTERM');
 }
 
 main()
@@ -372,7 +381,11 @@ main()
     console.error(e);
     process.exitCode = 1;
   })
-  .finally(() => {
-    server?.kill('SIGKILL');
-    setTimeout(() => process.exit(), 200);
+  .finally(async () => {
+    if (server && server.exitCode === null) {
+      server.kill('SIGTERM');
+      await Promise.race([new Promise((r) => server!.once('exit', r)), sleep(5000)]);
+      server.kill('SIGKILL');
+    }
+    process.exit();
   });

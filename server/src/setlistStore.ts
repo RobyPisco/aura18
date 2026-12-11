@@ -1,6 +1,8 @@
 import { tk } from '@aura18/shared';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Transform, type Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import type { Setlist, ShowState, Song } from '@aura18/shared';
 import { DATA_DIR as APP_DATA_DIR } from './paths.js';
@@ -176,6 +178,56 @@ export class SetlistStore {
     if (data.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, error: tk('Il file non è un PDF.') };
     fs.mkdirSync(PDF_DIR, { recursive: true });
     fs.writeFileSync(pdfFile(songId), data);
+    s.pdfVersion = Date.now();
+    this.save();
+    return { ok: true, song: s };
+  }
+
+  /**
+   * Same as setPdf, streamed straight to disk: a 40 MB score never sits in memory nor blocks
+   * the thread that feeds the backing tracks (collecting + writing it in one go took ~50 ms).
+   */
+  public async setPdfFromStream(songId: string, src: Readable): Promise<{ ok: true; song: Song } | { ok: false; error: string }> {
+    if (!this.show.songs.some((x) => x.id === songId)) {
+      src.resume();
+      return { ok: false, error: tk('Brano non trovato') };
+    }
+    await fs.promises.mkdir(PDF_DIR, { recursive: true });
+    const final = pdfFile(songId);
+    const tmp = `${final}.${process.pid}-${Date.now()}.part`;
+    let size = 0;
+    let head = Buffer.alloc(0);
+    let tooBig = false;
+    const check = new Transform({
+      transform(chunk: Buffer, _enc, cb) {
+        size += chunk.length;
+        if (head.length < 5) head = Buffer.concat([head, chunk.subarray(0, 5 - head.length)]);
+        if (size > MAX_PDF_BYTES) {
+          tooBig = true;
+          cb(new Error('too big'));
+        } else cb(null, chunk);
+      },
+    });
+    try {
+      await pipeline(src, check, fs.createWriteStream(tmp));
+      if (head.toString('latin1') !== '%PDF-') throw new Error('not a pdf');
+      try {
+        await fs.promises.rename(tmp, final);
+      } catch {
+        // Windows: the old file is being downloaded right now
+        await fs.promises.copyFile(tmp, final);
+      }
+    } catch {
+      await fs.promises.rm(tmp, { force: true }).catch(() => undefined);
+      src.resume(); // let the rest of the upload drain so the client gets the answer
+      return { ok: false, error: tooBig ? tk('Il PDF supera i 40 MB.') : tk('Il file non è un PDF.') };
+    }
+    await fs.promises.rm(tmp, { force: true }).catch(() => undefined);
+    const s = this.show.songs.find((x) => x.id === songId);
+    if (!s) {
+      await fs.promises.rm(final, { force: true }).catch(() => undefined);
+      return { ok: false, error: tk('Brano non trovato') };
+    }
     s.pdfVersion = Date.now();
     this.save();
     return { ok: true, song: s };

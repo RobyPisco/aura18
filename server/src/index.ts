@@ -41,6 +41,7 @@ import {
   sessionCookie,
 } from './auth.js';
 import { execFile } from 'node:child_process';
+import { LOSSY_TYPES, isExpired, sendBounded, sendStats, startHeartbeat } from './wsResilience.js';
 import net from 'node:net';
 import { AUTOSAVE_FILE as APP_AUTOSAVE_FILE } from './paths.js';
 
@@ -145,7 +146,7 @@ const backing = new BackingService({
         sink.exposeStats(process.env.AURA18_SIM_AUDIO_STATS, () => {
           let wsBufferedBytes = 0;
           for (const c of wss.clients) wsBufferedBytes += c.bufferedAmount;
-          return { wsClients: wss.clients.size, wsBufferedBytes };
+          return { wsClients: wss.clients.size, wsBufferedBytes, ...sendStats };
         });
       return sink;
     }
@@ -362,8 +363,14 @@ app.get('/api/show/songs/:id/pdf', (req, res) => {
   res.sendFile(file);
 });
 
-app.put('/api/show/songs/:id/pdf', express.raw({ type: 'application/pdf', limit: '40mb' }), (req, res) => {
-  const result = setlistStore.setPdf(req.params.id, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+// Streamed to disk: a big score never blocks the thread that feeds the backing tracks
+app.put('/api/show/songs/:id/pdf', async (req, res) => {
+  if (Number(req.headers['content-length']) > 40 * 1024 * 1024) {
+    req.resume();
+    res.status(413).json({ error: tk('Il PDF supera i 40 MB.') });
+    return;
+  }
+  const result = await setlistStore.setPdfFromStream(req.params.id, req);
   if (!result.ok) {
     res.status(400).json({ error: result.error });
     return;
@@ -779,14 +786,19 @@ const ctxSeesAllDevices = (ctx: WsContext) => {
   return level === 'admin';
 };
 
+/** Serialized once for everyone; a slow client skips meters, a stuck one is disconnected */
 function broadcast(msg: ServerWsMessage, exclude?: WebSocket): void {
-  const payload = JSON.stringify(msg);
+  let payload: string | null = null;
+  const lossy = LOSSY_TYPES.has(msg.type);
   for (const client of wss.clients) {
     if (client === exclude || client.readyState !== WebSocket.OPEN) continue;
     if (!wsContext.get(client)?.authorized) continue;
-    client.send(payload);
+    payload ??= JSON.stringify(msg);
+    sendBounded(client, payload, lossy);
   }
 }
+
+const heartbeatPayload = () => JSON.stringify({ type: 'heartbeat', serverTime: Date.now() } satisfies ServerWsMessage);
 
 /** Device list: the full list (with pending requests) only to admins, otherwise just your own */
 function devicesMessageFor(ctx: WsContext): ServerWsMessage {
@@ -799,7 +811,7 @@ function devicesMessageFor(ctx: WsContext): ServerWsMessage {
 
 /** Everything a newly authorized client needs to render the app */
 function sendInit(ws: WebSocket): void {
-  const send = (m: ServerWsMessage) => ws.send(JSON.stringify(m));
+  const send = (m: ServerWsMessage) => sendBounded(ws, JSON.stringify(m), false);
   send({ type: 'full_state', state: engine.getState(), undoCount: engine.getUndoCount() });
   send({ type: 'show_updated', show: setlistStore.getState() });
   send({ type: 'sampler_updated', sampler: samplerStore.getSampler() });
@@ -826,11 +838,11 @@ function broadcastDevices(): void {
     const nowAuthorized = ctxIsAuthorized(ctx);
     if (ctx.authorized && !nowAuthorized) {
       ctx.authorized = false;
-      client.send(JSON.stringify(devicesMessageFor(ctx)));
+      sendBounded(client, JSON.stringify(devicesMessageFor(ctx)), false);
       client.close(4001, 'Accesso revocato');
       continue;
     }
-    client.send(JSON.stringify(devicesMessageFor(ctx)));
+    sendBounded(client, JSON.stringify(devicesMessageFor(ctx)), false);
     if (!ctx.authorized && nowAuthorized) {
       ctx.authorized = true;
       sendInit(client);
@@ -878,7 +890,7 @@ backing.on('state', (state) => {
 engine.on('undo_changed', () => {
   for (const client of wss.clients) {
     const ctx = wsContext.get(client);
-    if (ctx?.authorized && client.readyState === WebSocket.OPEN) client.send(JSON.stringify(undoStatusFor(ctx)));
+    if (ctx?.authorized) sendBounded(client, JSON.stringify(undoStatusFor(ctx)), false);
   }
 });
 engine.on('session_changes', (count) => {
@@ -902,7 +914,8 @@ wss.on('connection', (ws, req) => {
   /** Identity used for per-device data (layouts, stage leader): proven device or main PC */
   const deviceId = ctx.deviceId ?? (isLocal ? ctx.clientDeviceId : '');
 
-  ws.send(JSON.stringify(devicesMessageFor(ctx)));
+  sendBounded(ws, heartbeatPayload(), false); // the page learns the server clock at once
+  sendBounded(ws, JSON.stringify(devicesMessageFor(ctx)), false);
   if (ctxIsAuthorized(ctx)) {
     ctx.authorized = true;
     sendInit(ws);
@@ -955,11 +968,15 @@ wss.on('connection', (ws, req) => {
           }
           break;
         case 'backing_play':
-          void backing.play(msg.songId, msg.force === true);
+        case 'backing_stop': {
+          // Stuck in a dying connection and delivered late: dropped, the device shows it
+          const late = isExpired(msg.deadline);
+          if (msg.cmdId) sendBounded(ws, JSON.stringify({ type: 'command_ack', cmdId: String(msg.cmdId).slice(0, 64), ok: !late } satisfies ServerWsMessage), false);
+          if (late) break;
+          if (msg.type === 'backing_play') void backing.play(msg.songId, msg.force === true);
+          else backing.stop();
           break;
-        case 'backing_stop':
-          backing.stop();
-          break;
+        }
         case 'backing_rescan':
           backing.rescan();
           break;
@@ -1123,6 +1140,9 @@ wss.on('connection', (ws, req) => {
     }
   });
 });
+
+// Dead tablets are dropped within ~10 s; live pages get the server clock every 5 s
+startHeartbeat(wss, { intervalMs: 5000, heartbeat: heartbeatPayload });
 
 // ws re-emits the HTTP server's errors: the port check below decides, never an unhandled crash
 wss.on('error', () => undefined);

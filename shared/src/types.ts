@@ -817,16 +817,31 @@ export type ClientWsMessage =
    */
   | { type: 'assign_monitor_template'; busIndex: number; templateId: string | null; apply: boolean }
   /** Backing tracks: play a song (default: the active one). orce = play despite warnings */
-  | { type: 'backing_play'; songId?: string; force?: boolean }
-  | { type: 'backing_stop' }
+  | ({ type: 'backing_play'; songId?: string; force?: boolean } & TimedCommand)
+  | ({ type: 'backing_stop' } & TimedCommand)
   | { type: 'backing_rescan' }
   /** Say the last in-ear announcement again */
   | { type: 'backing_repeat_announcement' }
   /** At the end of a song, announce the next one in the in-ears */
   | { type: 'backing_settings'; announceNext?: boolean; announceLang?: Lang };
 
+/**
+ * Play/Stop from a device: never executed late. A command stuck in a dying Wi-Fi connection
+ * and delivered seconds later would start or stop a song at the wrong moment.
+ */
+export interface TimedCommand {
+  /** Echoed back in 'command_ack' */
+  cmdId?: string;
+  /** Server time (ms) after which the command is dropped; from the 'heartbeat' clock */
+  deadline?: number;
+}
+
 /** Server -> Client WebSocket messages */
 export type ServerWsMessage =
+  /** Every few seconds: proves the connection is alive and gives the server clock */
+  | { type: 'heartbeat'; serverTime: number }
+  /** A Play/Stop arrived (ok) or arrived too late and was dropped (ok: false) */
+  | { type: 'command_ack'; cmdId: string; ok: boolean }
   | { type: 'full_state'; state: MixerState; undoCount: number }
   | { type: 'param_updated'; stripId: string; path: string; value: unknown; undoCount: number }
   | { type: 'fx_updated'; fxSlots: FxSlotState[] }

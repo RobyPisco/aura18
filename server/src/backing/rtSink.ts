@@ -1,14 +1,11 @@
 import { tk } from '@aura18/shared';
 import audify from 'audify';
-import { FRAME, OUTPUT_RATE, type AudioSink } from './player.js';
+import { FRAME, OUTPUT_RATE, QUEUED_FRAMES, type AudioSink } from './player.js';
 
 const { RtAudio, RtAudioApi, RtAudioFormat } = audify;
 
 /** The XR18's USB outputs 5-6 as Windows sees them with the Behringer driver */
 export const DEFAULT_OUTPUT_NAME = 'OUT 5-6 (BEHRINGER X-AIR)';
-
-/** Audio kept queued ahead of what is playing: enough to never starve, little enough for an instant Stop */
-const QUEUED_FRAMES = 10; // 10 x 10 ms
 
 /**
  * Writes the backing tracks to the mixer through WASAPI (Windows' standard audio system).
@@ -82,6 +79,7 @@ export class RtAudioSink implements AudioSink {
     this.rt = null;
     if (!rt) return;
     try {
+      rt.clearOutputQueue?.(); // queued audio is dropped, never played out: Stop is instant
       if (rt.isStreamRunning()) rt.stop();
       if (rt.isStreamOpen()) rt.closeStream();
     } catch {

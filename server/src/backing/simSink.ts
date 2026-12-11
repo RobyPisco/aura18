@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
-import type { AudioSink } from './player.js';
+import { QUEUED_FRAMES, type AudioSink } from './player.js';
 
-/** Same queue depth as the real sink (rtSink.ts) */
-export const SIM_QUEUED_FRAMES = 10;
+/** Same queue depth as the real sink (rtSink.ts); AURA18_SIM_QUEUE overrides it for comparisons */
+export const SIM_QUEUED_FRAMES = Number(process.env.AURA18_SIM_QUEUE) || QUEUED_FRAMES;
 
 // Shared counters between the main thread and the "audio thread"
 const Q = 0; // frames queued, written by the main thread, consumed by the audio thread
@@ -50,6 +50,7 @@ for (;;) {
 `;
 
 export interface SimAudioStats {
+  queueFrames: number;
   underruns: number;
   minQueued: number;
   framesPlayed: number;
@@ -126,6 +127,7 @@ export class SimulatedAudioSink implements AudioSink {
     const h = this.histogram;
     const ms = (ns: number) => Math.round((ns / 1e6) * 10) / 10;
     return {
+      queueFrames: SIM_QUEUED_FRAMES,
       underruns: Atomics.load(this.s, UNDERRUNS),
       minQueued: Atomics.load(this.s, MIN_Q),
       framesPlayed: Atomics.load(this.s, TICKS),
