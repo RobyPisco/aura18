@@ -137,6 +137,18 @@ const backing = new BackingService({
     },
   },
   createSink: async () => {
+    // Development / stress harness only: a simulated sound card with the real queue timing
+    if (process.env.AURA18_SIM_AUDIO === '1') {
+      const { SimulatedAudioSink } = await import('./backing/simSink.js');
+      const sink = new SimulatedAudioSink();
+      if (process.env.AURA18_SIM_AUDIO_STATS)
+        sink.exposeStats(process.env.AURA18_SIM_AUDIO_STATS, () => {
+          let wsBufferedBytes = 0;
+          for (const c of wss.clients) wsBufferedBytes += c.bufferedAmount;
+          return { wsClients: wss.clients.size, wsBufferedBytes };
+        });
+      return sink;
+    }
     if (process.platform !== 'win32') return null;
     const { RtAudioSink } = await import('./backing/rtSink.js'); // native component, loaded only here
     return new RtAudioSink();
