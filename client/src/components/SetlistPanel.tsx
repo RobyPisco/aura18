@@ -50,6 +50,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
   const [renaming, setRenaming] = useState<{ id: string; label: string } | null>(null);
 
   const markers = [...(activeSetlist?.markers ?? [])].sort((a, b) => a.index - b.index);
+  const activeIdx = activeSong ? setlistSongs.findIndex((s) => s.id === activeSong.id) : -1;
 
   const saveSetlist = async (patch: Partial<Setlist>) => {
     if (!activeSetlist) return;
@@ -180,7 +181,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
   );
 
   return (
-    <div className="lg:col-span-6 console-panel rounded-2xl p-4 flex flex-col gap-3">
+    <div className="lg:col-span-6 console-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
       {/* Choose / create */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {creating !== null ? (
@@ -328,6 +329,8 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
         <div className="flex flex-col gap-2">
           {setlistSongs.map((song, idx) => {
             const isActive = activeSong?.id === song.id;
+            const isNext = activeIdx >= 0 && idx === activeIdx + 1;
+            const isDone = activeIdx >= 0 && idx < activeIdx;
             return (
               <React.Fragment key={`${song.id}-${idx}`}>
                 {markers
@@ -355,32 +358,38 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                     setDragFrom(null);
                     setDragOver(null);
                   }}
-                  className={`rounded-xl border transition-all flex items-center justify-between gap-2 p-2.5 ${
-                    isActive ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_16px_rgba(6,182,212,0.2)]' : 'bg-[#0b0f18] border-white/10 hover:border-white/25'
+                  className={`min-h-16 rounded-xl border transition-all flex items-center justify-between gap-2 px-2.5 py-2 ${
+                    isActive
+                      ? 'bg-cyan-500/15 border-stage-now border-l-[6px] shadow-[0_0_18px_rgba(34,211,238,0.18)]'
+                      : isNext
+                        ? 'bg-stage-panel border-amber-400/50 border-l-[6px] border-l-stage-next'
+                        : `bg-stage-panel border-stage-line hover:border-white/25 ${isDone ? 'opacity-55' : ''}`
                   } ${dragOver === idx && dragFrom !== idx ? 'ring-2 ring-cyan-400/70' : ''} ${dragFrom === idx ? 'opacity-50' : ''}`}
                 >
                   <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab hidden sm:block" aria-hidden />
                   <button type="button" onClick={() => onActivateSong(song)} className="flex-1 text-left flex items-center gap-3 cursor-pointer min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-[#070a10] border border-white/10 flex items-center justify-center text-xs font-mono-num font-bold text-cyan-300 shrink-0">
+                    <span className={`w-9 h-9 rounded-lg border flex items-center justify-center text-sm font-mono-num font-bold shrink-0 ${isActive ? 'bg-stage-now text-black border-stage-now' : 'bg-stage-bg border-stage-line text-cyan-300'}`}>
                       {idx + 1}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-white truncate">{song.title}</div>
-                      <div className="text-[11px] text-slate-400 truncate">
+                      <div className={`font-extrabold truncate leading-tight ${isActive ? 'text-lg sm:text-xl text-white' : 'text-base sm:text-lg text-slate-100'}`}>{song.title}</div>
+                      <div className="text-xs text-stage-muted truncate">
+                        {isActive && <span className="mr-1.5 px-1.5 py-px rounded bg-stage-now/20 text-stage-now text-[10px] font-extrabold uppercase tracking-wider">{tr("Ora")}</span>}
+                        {isNext && <span className="mr-1.5 px-1.5 py-px rounded bg-stage-next/15 text-stage-next text-[10px] font-extrabold uppercase tracking-wider">{tr("Prossimo")}</span>}
                         {song.artist} · <span className="font-mono-num text-cyan-300">{song.key}</span> · <span className="font-mono-num">{song.bpm} BPM</span> ·{' '}
                         <span className="font-mono-num">{formatDuration(song.durationSec || 0)}</span>
                       </div>
                     </div>
                   </button>
                   <div className="flex items-center gap-0.5 shrink-0">
-                    <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} su", { title: song.title })}>
-                      <ArrowUp className="w-3.5 h-3.5" />
+                    <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="w-9 h-10 sm:w-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} su", { title: song.title })}>
+                      <ArrowUp className="w-4 h-4" />
                     </button>
-                    <button type="button" disabled={idx === setlistSongs.length - 1} onClick={() => moveSong(idx, idx + 1)} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} giù", { title: song.title })}>
-                      <ArrowDown className="w-3.5 h-3.5" />
+                    <button type="button" disabled={idx === setlistSongs.length - 1} onClick={() => moveSong(idx, idx + 1)} className="w-9 h-10 sm:w-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} giù", { title: song.title })}>
+                      <ArrowDown className="w-4 h-4" />
                     </button>
-                    <button type="button" onClick={() => removeSong(idx)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" title={tr("Togli dalla scaletta")} aria-label={tr("Togli {title} dalla scaletta", { title: song.title })}>
-                      <Trash2 className="w-3.5 h-3.5" />
+                    <button type="button" onClick={() => removeSong(idx)} className="w-9 h-10 sm:w-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-400 hover:bg-white/5 cursor-pointer" title={tr("Togli dalla scaletta")} aria-label={tr("Togli {title} dalla scaletta", { title: song.title })}>
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

@@ -285,12 +285,12 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('stage')}
-              className="flex items-center gap-2 bg-[#070a10] hover:bg-[#0e1420] px-3 py-1.5 rounded-xl border border-white/10 text-xs cursor-pointer"
+              className="min-w-0 flex items-center gap-2 bg-[#070a10] hover:bg-[#0e1420] px-3 h-9 rounded-xl border border-white/10 text-xs cursor-pointer"
             >
-              <span className="font-bold text-amber-300 truncate max-w-[180px]">
+              <span className="min-w-0 font-bold text-amber-300 truncate max-w-[220px]">
                 ♪ {activeSong.title}
               </span>
-              <span className="font-mono-num text-[11px] text-cyan-300">
+              <span className="shrink-0 whitespace-nowrap font-mono-num text-[11px] text-cyan-300">
                 {activeSong.key} · {activeSong.bpm} BPM
               </span>
             </button>
