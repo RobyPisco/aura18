@@ -12,14 +12,26 @@ interface HoldButtonProps {
   'aria-label'?: string;
   /** Shown instead of the children while holding */
   holdingLabel?: React.ReactNode;
+  /** Released before the hold completed (e.g. show a "hold to…" hint) */
+  onShortPress?: () => void;
+  /** Classes of the content wrapper (hold mode) */
+  innerClassName?: string;
   children: React.ReactNode;
 }
 
 /** A button that, when holdMs > 0, fires only after being held (fill shows the progress) */
-export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disabled, className = '', fillClassName = 'bg-white/30', title, holdingLabel, children, ...rest }) => {
+export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disabled, className = '', fillClassName = 'bg-white/30', title, holdingLabel, onShortPress, innerClassName = 'flex items-center gap-1.5 min-w-0', children, ...rest }) => {
   const [hold, setHold] = useState(0);
   const start = useRef<number | null>(null);
   const raf = useRef<number | null>(null);
+  /** Always the latest callback: props can change while the finger is down */
+  const confirmRef = useRef(onConfirm);
+  confirmRef.current = onConfirm;
+  const release = () => {
+    const wasHolding = start.current !== null;
+    cancel();
+    if (wasHolding) onShortPress?.();
+  };
 
   const cancel = () => {
     start.current = null;
@@ -35,7 +47,7 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
       setHold(p);
       if (p >= 1) {
         cancel();
-        onConfirm();
+        confirmRef.current();
         return;
       }
       raf.current = requestAnimationFrame(step);
@@ -64,7 +76,7 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
         e.currentTarget.setPointerCapture(e.pointerId);
         begin();
       }}
-      onPointerUp={cancel}
+      onPointerUp={release}
       onPointerCancel={cancel}
       onPointerLeave={cancel}
       onKeyDown={(e) => {
@@ -73,12 +85,12 @@ export const HoldButton: React.FC<HoldButtonProps> = ({ holdMs, onConfirm, disab
           begin();
         }
       }}
-      onKeyUp={cancel}
+      onKeyUp={release}
       onContextMenu={(e) => e.preventDefault()}
       className={`relative overflow-hidden touch-none select-none ${className}`}
     >
       <span className={`absolute inset-y-0 left-0 pointer-events-none ${fillClassName}`} style={{ width: `${hold * 100}%` }} aria-hidden />
-      <span className="relative flex items-center gap-1.5 min-w-0">{hold > 0 && holdingLabel ? holdingLabel : children}</span>
+      <span className={`relative ${innerClassName}`}>{hold > 0 && holdingLabel ? holdingLabel : children}</span>
     </button>
   );
 };

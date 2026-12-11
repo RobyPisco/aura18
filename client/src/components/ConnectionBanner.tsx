@@ -10,6 +10,7 @@ const NOTICE_MS = 6000;
 function noticeText(n: CommandNotice): string {
   if (n.reason === 'offline')
     return n.kind === 'play' ? tr('Play non inviato: AURA non è raggiungibile.') : tr('Stop non inviato: AURA non è raggiungibile.');
+  if (n.reason === 'already_playing') return tr('La base sta già suonando: per ripartire da capo tieni premuto “Da capo”.');
   if (n.reason === 'late')
     return n.kind === 'play' ? tr('Play arrivato in ritardo: annullato.') : tr('Stop arrivato in ritardo: annullato.');
   return n.kind === 'play' ? tr('Play non confermato: controlla se la base è partita.') : tr('Stop non confermato: controlla se la base si è fermata.');
