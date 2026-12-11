@@ -14,15 +14,9 @@ Next
 
 stopped = 0
 Set wmi = GetObject("winmgmts:\\.\root\cimv2")
-Set procs = wmi.ExecQuery("SELECT * FROM Win32_Process WHERE Name = 'node.exe'")
-For Each p In procs
-  If Not IsNull(p.ExecutablePath) Then
-    If LCase(p.ExecutablePath) = nodeExe Then
-      p.Terminate
-      stopped = stopped + 1
-    End If
-  End If
-Next
+' The supervisor first (it would restart the server), then the server
+StopNode True
+StopNode False
 
 If Not quiet Then
   If stopped > 0 Then
@@ -44,3 +38,20 @@ Function Pick(it, es, en)
     Pick = en
   End If
 End Function
+
+Sub StopNode(supervisorOnly)
+  Dim isSup
+  Set procs = wmi.ExecQuery("SELECT * FROM Win32_Process WHERE Name = 'node.exe'")
+  For Each p In procs
+    If Not IsNull(p.ExecutablePath) Then
+      If LCase(p.ExecutablePath) = nodeExe Then
+        isSup = False
+        If Not IsNull(p.CommandLine) Then isSup = (InStr(1, p.CommandLine, "supervisor.js", vbTextCompare) > 0)
+        If isSup = supervisorOnly Then
+          p.Terminate
+          If Not isSup Then stopped = stopped + 1
+        End If
+      End If
+    End If
+  Next
+End Sub

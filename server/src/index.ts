@@ -43,6 +43,7 @@ import {
 import { execFile } from 'node:child_process';
 import net from 'node:net';
 import { AUTOSAVE_FILE as APP_AUTOSAVE_FILE } from './paths.js';
+import { RecoveryManager, restoreTarget } from './recovery.js';
 
 const PORT = Number(process.env.PORT ?? 3018);
 
@@ -52,12 +53,20 @@ const PORT = Number(process.env.PORT ?? 3018);
  * if another AURA holds it, leave quietly: the launcher opens the window of the running one.
  */
 async function ensureSingleInstance(port: number): Promise<void> {
-  const free = await new Promise<boolean>((resolve) => {
-    const probe = net.createServer();
-    probe.once('error', (e: NodeJS.ErrnoException) => resolve(e.code !== 'EADDRINUSE'));
-    probe.once('listening', () => probe.close(() => resolve(true)));
-    probe.listen(port, '0.0.0.0');
-  });
+  const probeOnce = () =>
+    new Promise<boolean>((resolve) => {
+      const probe = net.createServer();
+      probe.once('error', (e: NodeJS.ErrnoException) => resolve(e.code !== 'EADDRINUSE'));
+      probe.once('listening', () => probe.close(() => resolve(true)));
+      probe.listen(port, '0.0.0.0');
+    });
+  let free = await probeOnce();
+  // Restarted by the supervisor after a crash: the dead copy may hold the port a moment longer
+  const deadline = Date.now() + (process.env.AURA18_RESTARTED ? 5000 : 0);
+  while (!free && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 150));
+    free = await probeOnce();
+  }
   if (!free) {
     console.log(`AURA 18 è già in esecuzione su questa porta (${port}): questa copia si chiude.`);
     process.exit(0);
@@ -104,11 +113,17 @@ app.use(express.json({ limit: '50mb' }));
 
 const sendMuteStore = new SendMuteStore();
 const engine = new MixerEngine(sendMuteStore);
-// Write pending mute changes before exiting (Ctrl+C / window closed)
+/** Crash journal (set up below, once the setlist and the backing player exist) */
+let recovery: RecoveryManager | null = null;
+let shuttingDown = false;
+// Write pending mute changes before exiting (Ctrl+C / "Ferma AURA 18"); the crash journal is
+// marked clean, so the next start offers no resume
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK'] as const) {
   process.on(sig, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     sendMuteStore.flush();
-    process.exit(0);
+    void (recovery?.shutdown() ?? Promise.resolve()).finally(() => process.exit(0));
   });
 }
 const snapshotStore = new SnapshotStore();
@@ -137,6 +152,7 @@ const backing = new BackingService({
     },
   },
   createSink: async () => {
+    if (process.env.AURA18_FAKE_AUDIO === '1') return new (await import('./backing/nullSink.js')).NullSink(); // tests without the XR18
     if (process.platform !== 'win32') return null;
     const { RtAudioSink } = await import('./backing/rtSink.js'); // native component, loaded only here
     return new RtAudioSink();
@@ -145,7 +161,29 @@ const backing = new BackingService({
   settingsFile: dataFile('backing-settings.json'),
   stemMixer: createWorkerMixer(),
 });
-void backing.init();
+// Crash recovery: what the previous run was doing, if it did not close properly
+recovery = new RecoveryManager({
+  file: dataFile('recovery-journal.json'),
+  getShow: () => setlistStore.getState(),
+  getBacking: () => backing.getState(),
+});
+const resumeOffer = recovery.offer();
+{
+  // Back on the song of the crash, WITHOUT its automations: the mixer kept its live state
+  const target = restoreTarget(recovery.previous, resumeOffer, setlistStore.getState());
+  if (target) setlistStore.setActive(target.setlistId, target.songId);
+  if (recovery.wasUnclean())
+    console.log(
+      resumeOffer
+        ? `AURA 18 non era stata chiusa correttamente: "${resumeOffer.title}" pronto da ${Math.floor(resumeOffer.fromSec / 60)}:${String(Math.floor(resumeOffer.fromSec % 60)).padStart(2, '0')} (tocca Riprendi).`
+        : 'AURA 18 non era stata chiusa correttamente: nessun brano da riprendere.',
+    );
+}
+void backing.init().then(() => {
+  // The song is prepared at the resume point; audio starts only when someone taps Riprendi
+  if (resumeOffer) backing.setResumeOffer(resumeOffer);
+  recovery?.start();
+});
 
 /** How profiles read the live setup and restore it (each part notifies the connected apps) */
 const profileIO: ProfileIO = {
@@ -417,6 +455,7 @@ function activateShow(activeSetlistId?: string | null, activeSongId?: string | n
   broadcast({ type: 'show_updated', show: setlistStore.getState() });
   stageLiveSync = { ...stageLiveSync, songId: song?.id ?? null, playing: false, elapsedSec: 0, scrollRatio: 0, updatedAt: Date.now() };
   broadcast({ type: 'stage_sync_updated', sync: stageLiveSync });
+  recovery?.update();
   return song;
 }
 
@@ -486,6 +525,19 @@ app.put('/api/panels', (req, res) => {
     midiDevices: panelMidiStore.getAll().midiDevices,
   });
   res.json(panelMidiStore.getAll());
+});
+
+/** Crash recovery: resume point and journal write times (for checks and measurements) */
+app.get('/api/recovery', (_req, res) => {
+  const b = backing.getState();
+  res.json({
+    uncleanPreviousExit: recovery?.wasUnclean() ?? false,
+    resume: b.resume ?? null,
+    backing: { status: b.status, songId: b.songId, positionSec: b.positionSec },
+    journal: recovery?.stats ?? null,
+    pid: process.pid,
+    uptimeMs: Math.round(process.uptime() * 1000),
+  });
 });
 
 app.get('/api/health', (_req, res) => {
@@ -850,6 +902,7 @@ engine.on('discovered', (mixers) => {
 });
 backing.on('state', (state) => {
   broadcast({ type: 'backing_state', state });
+  recovery?.update(); // about once a second while playing, at once on play/stop/song change
   // Lyrics follow the backing track: the teleprompter/stand clock is the playback position
   const playing = state.status === 'playing';
   if (playing || stageLiveSync.playing) {
@@ -947,6 +1000,12 @@ wss.on('connection', (ws, req) => {
           break;
         case 'backing_stop':
           backing.stop();
+          break;
+        case 'backing_resume':
+          void backing.resume(msg.force === true);
+          break;
+        case 'backing_resume_dismiss':
+          backing.setResumeOffer(null);
           break;
         case 'backing_rescan':
           backing.rescan();

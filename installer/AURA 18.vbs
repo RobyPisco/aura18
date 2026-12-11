@@ -15,7 +15,8 @@ dataDir = sh.ExpandEnvironmentStrings("%APPDATA%") & "\AURA 18\data"
 recDir = sh.SpecialFolders("MyDocuments") & "\AURA 18\Registrazioni"
 basiDir = sh.SpecialFolders("MyDocuments") & "\AURA 18\Basi"
 nodeExe = appDir & "\node\node.exe"
-serverJs = appDir & "\app\server\dist\index.js"
+' The supervisor starts the server and restarts it within a second if it crashes
+serverJs = appDir & "\app\server\dist\supervisor.js"
 logFile = dataDir & "\server.log"
 url = "http://localhost:3018"
 
