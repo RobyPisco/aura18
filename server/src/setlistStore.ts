@@ -241,6 +241,8 @@ export class SetlistStore {
       syncDelayBpm: song.syncDelayBpm ?? true,
       continueToNext: song.continueToNext === true,
       introAnnouncement: song.introAnnouncement ?? '',
+      ...(song.midiCues ? { midiCues: song.midiCues } : {}),
+      ...(song.midiClock !== undefined ? { midiClock: song.midiClock === true } : {}),
     };
     this.show.songs.push(created);
     this.save();

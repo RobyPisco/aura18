@@ -25,6 +25,15 @@ function peak(a: Float32Array): number {
   return p;
 }
 
+/**
+ * Song transport for things that must follow the audio (MIDI Clock): 'frame' comes once per
+ * 10 ms frame actually played, with the played position, so followers are locked to the sound card.
+ */
+export type TransportEvent =
+  | { kind: 'start'; songId: string; /** song length */ frames: number }
+  | { kind: 'frame'; frames: number }
+  | { kind: 'stop' };
+
 export type PlayerStatus = 'idle' | 'loading' | 'ready' | 'playing' | 'error';
 
 export interface PlayerState {
@@ -157,6 +166,7 @@ export class BackingPlayer extends EventEmitter {
     this.framePos = 0;
     this.playedFrames = 0;
     this.set({ status: 'playing', songId, durationSec: cur.frames / OUTPUT_RATE, stems: cur.stems, message: null });
+    this.emit('transport', { kind: 'start', songId, frames: cur.frames } satisfies TransportEvent);
     this.sink.start(
       () => {
         if (this.framePos >= cur.frames) return null;
@@ -169,10 +179,12 @@ export class BackingPlayer extends EventEmitter {
       },
       () => {
         this.playedFrames = Math.min(cur.frames, this.playedFrames + FRAME);
+        this.emit('transport', { kind: 'frame', frames: this.playedFrames } satisfies TransportEvent);
       },
       () => {
         if (this.state.status !== 'playing' || this.current !== cur) return;
         this.playedFrames = cur.frames;
+        this.emit('transport', { kind: 'stop' } satisfies TransportEvent);
         this.set({ status: 'ready', message: null });
         this.emit('ended', this.state.songId);
       },
@@ -231,6 +243,7 @@ export class BackingPlayer extends EventEmitter {
     }
     if (this.state.status === 'playing') {
       this.sink.stop();
+      this.emit('transport', { kind: 'stop' } satisfies TransportEvent);
       this.framePos = 0;
       this.playedFrames = 0;
       this.set({ status: this.current ? 'ready' : 'idle', message: null });

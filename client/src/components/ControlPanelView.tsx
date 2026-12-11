@@ -3,11 +3,12 @@ import {
   type CustomControlPanel,
   type LightingState,
   type MidiDeviceProfile,
+  type MidiServerStatus,
   type MixerState,
   type PanelWidget,
   type ShowState,
   type Song,
-  formatDb, tr } from '@aura18/shared';
+  formatDb, pcSendsMidiFor, tr } from '@aura18/shared';
 import { SlidersHorizontal, Plus, Settings2, Radio, Trash2 } from 'lucide-react';
 import { Fader } from './Fader';
 
@@ -17,6 +18,9 @@ interface ControlPanelViewProps {
   lighting: LightingState | null;
   panels: CustomControlPanel[];
   midiDevices: MidiDeviceProfile[];
+  /** MIDI sent by the PC: when it reaches a device, this browser does not send to it */
+  midiStatus: MidiServerStatus | null;
+  onSetServerMidi: (on: boolean) => void;
   onSavePanelsMidi: (panels: CustomControlPanel[], midiDevices: MidiDeviceProfile[]) => void;
   onChangeParam: (stripId: string, path: string, value: unknown, label?: string) => void;
   onToggleMuteGroup: (idx: number) => void;
@@ -30,6 +34,8 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
   lighting,
   panels,
   midiDevices,
+  midiStatus,
+  onSetServerMidi,
   onSavePanelsMidi,
   onChangeParam,
   onToggleMuteGroup,
@@ -68,10 +74,11 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
     const d = await r.json();
     if (d.show) onRefreshShow(d.show);
 
-    // Fire per-song external WebMIDI Program Change / Helix Snapshot cues!
+    // Per-song Program Change / Helix Snapshot via WebMIDI: only for devices the PC cannot
+    // reach itself ("MIDI dal PC" sends the others on activation; never twice)
     for (const cue of song.midiCues ?? []) {
       const dev = midiDevices.find((m) => m.id === cue.deviceId);
-      if (!dev) continue;
+      if (!dev || pcSendsMidiFor(midiStatus, dev.id)) continue;
       const out =
         midiOutputs.find((o) =>
           dev.outputName ? o.name.toLowerCase().includes(dev.outputName.toLowerCase()) : true,
@@ -289,6 +296,60 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
             </span>
           </div>
 
+          {midiStatus && (
+            <div className="rounded-xl bg-[#0b0f18] border border-purple-400/30 p-3 flex flex-col gap-2 text-xs">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={midiStatus.enabled}
+                  disabled={!midiStatus.available}
+                  onChange={(e) => onSetServerMidi(e.target.checked)}
+                />
+                <span className="font-bold text-white">{tr("MIDI dal PC")}</span>
+                <span className="text-slate-400">
+                  {midiStatus.active
+                    ? tr("Il PC invia Program Change e Clock alle porte trovate: questo browser non li ripete.")
+                    : tr("Spento: i Program Change li invia questo browser (WebMIDI).")}
+                </span>
+                {midiStatus.clockRunning && <span className="text-emerald-300 font-bold">{tr("Clock attivo")}</span>}
+              </label>
+              {midiStatus.message && <div className="text-amber-300">{tr(midiStatus.message)}</div>}
+              {midiStatus.available && (
+                <div className="text-slate-400">
+                  {tr("Porte MIDI del PC:")} {midiStatus.ports.length ? midiStatus.ports.join(', ') : tr("nessuna")}
+                </div>
+              )}
+              {midiStatus.available &&
+                midiDevices.map((d) => {
+                  const port = midiStatus.devices[d.id] ?? null;
+                  const save = (patch: Partial<MidiDeviceProfile>) =>
+                    onSavePanelsMidi(
+                      panels,
+                      midiDevices.map((x) => (x.id === d.id ? { ...x, ...patch } : x)),
+                    );
+                  return (
+                    <div key={d.id} className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-white min-w-[8rem]">{d.name}</span>
+                      <span className="text-slate-400">{tr("Nome porta contiene:")}</span>
+                      <input
+                        key={d.outputName}
+                        defaultValue={d.outputName}
+                        onBlur={(e) => e.target.value !== d.outputName && save({ outputName: e.target.value.trim() })}
+                        className="w-32 h-7 px-2 rounded-lg bg-[#070a10] border border-white/15 text-slate-200"
+                      />
+                      <span className={port ? 'text-emerald-300' : 'text-slate-500'}>
+                        {port ? `→ ${port}` : tr("non trovata sul PC (invia il browser)")}
+                      </span>
+                      <label className="flex items-center gap-1 cursor-pointer text-slate-300">
+                        <input type="checkbox" checked={d.sendClock === true} onChange={(e) => save({ sendClock: e.target.checked })} />
+                        {tr("Riceve il Clock")}
+                      </label>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+
           <div className="flex flex-col gap-2">
             {(show?.songs ?? []).map((song) => {
               const cue = song.midiCues?.[0];
@@ -302,6 +363,25 @@ export const ControlPanelView: React.FC<ControlPanelViewProps> = ({
                     <span className="text-slate-400 ml-2">({song.key} · {song.bpm} BPM)</span>
                   </div>
                   <div className="flex items-center gap-2">
+                    <label
+                      className="flex items-center gap-1 cursor-pointer text-slate-300"
+                      title={tr("MIDI Clock al BPM del brano mentre suona la base")}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={song.midiClock === true}
+                        onChange={async (e) => {
+                          const r = await fetch('/api/show/songs', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ ...song, midiClock: e.target.checked }),
+                          });
+                          const d = await r.json();
+                          if (d.show) onRefreshShow(d.show);
+                        }}
+                      />
+                      {tr("Clock")}
+                    </label>
                     <span className="text-slate-400">{tr("Program Change:")}</span>
                     <input
                       type="number"

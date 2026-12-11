@@ -30,6 +30,7 @@ import { ProfileStore, type ProfileIO } from './profileStore.js';
 import { BackingService } from './backing/service.js';
 import { WindowsSpeech } from './backing/tts.js';
 import { createWorkerMixer } from './backing/workerMixer.js';
+import { MidiService } from './midi/service.js';
 import { BACKING_DIR, dataFile } from './paths.js';
 import {
   JoinRateLimiter,
@@ -147,6 +148,20 @@ const backing = new BackingService({
 });
 void backing.init();
 
+// MIDI from the PC: song Program Changes on activation + MIDI Clock locked to the backing track
+const midi = new MidiService({
+  createBackend: async () => {
+    const { createNativeMidiBackend } = await import('./midi/nativeBackend.js'); // native component, loaded only here
+    return createNativeMidiBackend();
+  },
+  getDevices: () => panelMidiStore.getAll().midiDevices,
+  getSong: (id) => setlistStore.getState().songs.find((s) => s.id === id),
+  settingsFile: dataFile('midi-settings.json'),
+});
+void midi.init();
+backing.on('transport', (e) => midi.onTransport(e));
+midi.on('status', (status) => broadcast({ type: 'midi_status', status }));
+
 /** How profiles read the live setup and restore it (each part notifies the connected apps) */
 const profileIO: ProfileIO = {
   getMixer: () => engine.getState(),
@@ -176,6 +191,7 @@ const profileIO: ProfileIO = {
     panelMidiStore.updateMidiDevices(l.midiDevices ?? []);
     broadcast({ type: 'lighting_updated', lighting });
     broadcast({ type: 'panels_updated', ...panelMidiStore.getAll() });
+    midi.refresh(); // devices changed: match and open their ports
   },
 };
 app.use(apiAccessMiddleware(deviceStore));
@@ -395,6 +411,8 @@ app.delete('/api/show/setlists/:id', (req, res) => {
  */
 function activateShow(activeSetlistId?: string | null, activeSongId?: string | null) {
   const song = setlistStore.setActive(activeSetlistId, activeSongId);
+  // Program Changes from the PC: only when a song is chosen (not when just the setlist changes)
+  if (song && activeSongId !== undefined) midi.songActivated(song);
   if (song) {
     if (song.snapshotId) {
       const snap = snapshotStore.get(song.snapshotId);
@@ -479,6 +497,7 @@ app.put('/api/panels', (req, res) => {
     : panelMidiStore.getAll();
   if (req.body.midiDevices) {
     panelMidiStore.updateMidiDevices(req.body.midiDevices);
+    midi.refresh(); // devices changed: match and open their ports
   }
   broadcast({
     type: 'panels_updated',
@@ -486,6 +505,16 @@ app.put('/api/panels', (req, res) => {
     midiDevices: panelMidiStore.getAll().midiDevices,
   });
   res.json(panelMidiStore.getAll());
+});
+
+app.get('/api/midi/status', (_req, res) => {
+  midi.refresh();
+  res.json({ status: midi.getStatus() });
+});
+
+app.put('/api/midi/settings', (req, res) => {
+  if (typeof req.body?.serverMidi === 'boolean') midi.setEnabled(req.body.serverMidi);
+  res.json({ status: midi.getStatus() });
 });
 
 app.get('/api/health', (_req, res) => {
@@ -798,6 +827,7 @@ function sendInit(ws: WebSocket): void {
   send({ type: 'monitor_config_updated', config: monitorStore.getState() });
   send({ type: 'session_changes', count: engine.sessionChangeCount });
   send({ type: 'backing_state', state: backing.getState() });
+  send({ type: 'midi_status', status: midi.getStatus() });
   const ctx = wsContext.get(ws);
   if (ctx) send(undoStatusFor(ctx));
 }
@@ -956,6 +986,9 @@ wss.on('connection', (ws, req) => {
           break;
         case 'backing_settings':
           backing.setSettings({ announceNext: msg.announceNext, announceLang: msg.announceLang });
+          break;
+        case 'midi_settings':
+          midi.setEnabled(msg.serverMidi === true);
           break;
         case 'save_monitor_template':
           if (monitorStore.saveTemplate(msg.template)) {

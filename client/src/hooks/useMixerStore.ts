@@ -9,6 +9,7 @@ import type {
   LightingState,
   MeterFrame,
   MidiDeviceProfile,
+  MidiServerStatus,
   MixerState,
   MonitorBusConfig,
   MonitorConfigState,
@@ -105,6 +106,8 @@ export function useMixerStore() {
   /** Values AURA changed since the reference point ("Ripristina tutto") */
   const [sessionChanges, setSessionChanges] = useState(0);
   /** Backing tracks; receivedAt = local time of the update (device clocks differ from the server's) */
+  /** MIDI sent by the PC (null: server too old / not told yet) */
+  const [midiStatus, setMidiStatus] = useState<MidiServerStatus | null>(null);
   const [backing, setBacking] = useState<(BackingState & { receivedAt: number }) | null>(null);
   const [myDevice, setMyDevice] = useState<BandDevice | null>(null);
   const [isLocalhost, setIsLocalhost] = useState<boolean>(true);
@@ -201,6 +204,8 @@ export function useMixerStore() {
             setRecordingSessions(msg.sessions);
           } else if (msg.type === 'monitor_config_updated') {
             setMonitorConfig(msg.config);
+          } else if (msg.type === 'midi_status') {
+            setMidiStatus(msg.status);
           } else if (msg.type === 'backing_state') {
             setBacking({ ...msg.state, receivedAt: Date.now() });
           } else if (msg.type === 'undo_status') {
@@ -321,6 +326,8 @@ export function useMixerStore() {
     (s: { announceNext?: boolean; announceLang?: Lang }) => send({ type: 'backing_settings', ...s }),
     [send],
   );
+
+  const setServerMidi = useCallback((on: boolean) => send({ type: 'midi_settings', serverMidi: on }), [send]);
 
   const clearSolo = useCallback(() => send({ type: 'clear_solo' }), [send]);
   const setSoloLevel = useCallback((level: number) => send({ type: 'set_solo_level', level }), [send]);
@@ -477,6 +484,8 @@ export function useMixerStore() {
     backingRescan,
     backingRepeat,
     backingSettings,
+    midiStatus,
+    setServerMidi,
     clearSolo,
     setSoloLevel,
     setSoloConfig,

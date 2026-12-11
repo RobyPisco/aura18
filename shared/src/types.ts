@@ -396,8 +396,10 @@ export interface Song {
   snapshotId?: string;
   /** Optional Sampler Bank ID to auto-select when song becomes active */
   samplerBankId?: string;
-  /** Optional MIDI cues sent via WebMIDI when song becomes active */
+  /** Optional MIDI cues sent when the song becomes active (by the PC, or by the browser via WebMIDI) */
   midiCues?: SongMidiCue[];
+  /** Send MIDI Clock (+ Start/Stop) at the song's BPM while its backing track plays, locked to the audio */
+  midiClock?: boolean;
   /** Sync XR18 Delay FX time to this song's BPM */
   syncDelayBpm?: boolean;
   /** Extra words the in-ear voice says before this song (after title, key and who starts) */
@@ -413,6 +415,25 @@ export interface MidiDeviceProfile {
   outputName: string;
   channel: number; // 1..16
   kind: 'standard' | 'helix';
+  /** This output receives MIDI Clock from the PC (only for songs with midiClock) */
+  sendClock?: boolean;
+}
+
+/** MIDI sent by the PC (server) itself, as seen by the apps */
+export interface MidiServerStatus {
+  /** The native MIDI component works on this computer */
+  available: boolean;
+  /** Setting "MIDI dal PC" (default on) */
+  enabled: boolean;
+  /** available && enabled: the browsers must not send the song cues themselves */
+  active: boolean;
+  /** MIDI outputs seen by the PC */
+  ports: string[];
+  /** deviceId -> PC port it matches (null: not found, the browser may send it instead) */
+  devices: Record<string, string | null>;
+  /** MIDI Clock currently running */
+  clockRunning: boolean;
+  message: Txt | null;
 }
 
 export interface SongMidiCue {
@@ -823,7 +844,9 @@ export type ClientWsMessage =
   /** Say the last in-ear announcement again */
   | { type: 'backing_repeat_announcement' }
   /** At the end of a song, announce the next one in the in-ears */
-  | { type: 'backing_settings'; announceNext?: boolean; announceLang?: Lang };
+  | { type: 'backing_settings'; announceNext?: boolean; announceLang?: Lang }
+  /** "MIDI dal PC": the server sends the song cues and the clock */
+  | { type: 'midi_settings'; serverMidi: boolean };
 
 /** Server -> Client WebSocket messages */
 export type ServerWsMessage =
@@ -849,4 +872,5 @@ export type ServerWsMessage =
   | { type: 'session_changes'; count: number }
   /** Your own changes that "Annulla" can undo, and what the next one would undo */
   | { type: 'undo_status'; count: number; label: string | null }
-  | { type: 'backing_state'; state: BackingState };
+  | { type: 'backing_state'; state: BackingState }
+  | { type: 'midi_status'; status: MidiServerStatus };
