@@ -12,7 +12,10 @@ import {
   CircleDot,
   Save,
   Trash2,
+  MoreHorizontal,
+  Link2,
 } from 'lucide-react';
+import { backingPosition, type BackingView } from './BackingBar';
 
 import { tr } from '@aura18/shared';
 interface TeleprompterViewProps {
@@ -21,6 +24,11 @@ interface TeleprompterViewProps {
   followLeader?: boolean;
   /** The backing tracks are playing this song: the lyrics follow their position (stageSync) */
   followBacking?: boolean;
+  /**
+   * The backing tracks playing this song: the scroll is LOCKED to their position (interpolated
+   * every frame from positionSec/measuredAt) over the real audio length, not the song's metadata.
+   */
+  backing?: BackingView | null;
   stageSync?: StageLiveSync | null;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
   onRefreshShow: (next: ShowState) => void;
@@ -95,6 +103,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
   isLeader = false,
   followLeader = false,
   followBacking = false,
+  backing = null,
   stageSync = null,
   onSendStageSync,
   onRefreshShow,
@@ -102,7 +111,17 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(38); // fallback px/s when no anchors
   const [syncByDuration, setSyncByDuration] = useState(true);
-  const [fontSize, setFontSize] = useState(40);
+  const [fontSize, setFontSize] = useState(() => (window.innerWidth >= 768 ? 44 : 32));
+  /** Phone: controls behind "⋯" so the lyrics get the screen */
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const backingRef = useRef<BackingView | null>(backing);
+  backingRef.current = backing;
+  const lockedToBacking = Boolean(backing && backing.status === 'playing' && backing.durationSec > 0);
+  /** A finger on the lyrics pauses the lock for a moment (to look ahead), then it snaps back */
+  const userScrollUntilRef = useRef(0);
+  const pauseLock = () => {
+    if (lockedToBacking) userScrollUntilRef.current = Date.now() + 4000;
+  };
   const [mirrorX, setMirrorX] = useState(false);
   const [mirrorY, setMirrorY] = useState(false);
   const [jogOffset, setJogOffset] = useState(0);
@@ -170,7 +189,8 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
   }, [followBacking]);
 
   useEffect(() => {
-    if (!((followLeader && !isLeader) || followBacking) || !stageSync) return;
+    // Locked to the backing tracks: their clock wins over the leader's
+    if (!(followLeader && !isLeader) || lockedToBacking || !stageSync) return;
     if (stageSync.songId && activeSong && stageSync.songId !== activeSong.id) return;
     setPlaying(stageSync.playing);
     const networkDelta = stageSync.playing ? Math.max(0, (Date.now() - stageSync.updatedAt) / 1000) : 0;
@@ -180,7 +200,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       setElapsedSec(targetSec);
       if (targetSec === 0 && scrollRef.current) scrollRef.current.scrollTop = 0;
     }
-  }, [followLeader, followBacking, isLeader, stageSync?.playing, stageSync?.elapsedSec, stageSync?.updatedAt, activeSong?.id]);
+  }, [followLeader, lockedToBacking, isLeader, stageSync?.playing, stageSync?.elapsedSec, stageSync?.updatedAt, activeSong?.id]);
 
   // Keep screen awake on stage
   useEffect(() => {
@@ -208,12 +228,55 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       return Math.max(0, lineEl.offsetTop - el.clientHeight * 0.3);
     };
 
+    /** Scroll position for second t of a song lasting dur seconds (absolute: no drift) */
+    const scrollTopAt = (t: number, dur: number): number => {
+      const el = scrollRef.current;
+      if (!el) return 0;
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      if (anchors.length > 0) {
+        const pts: Array<{ sec: number; y: number }> = [];
+        if (anchors[0].sec > 0) pts.push({ sec: 0, y: 0 });
+        for (const a of anchors) pts.push({ sec: a.sec, y: getScrollTopForLine(a.lineIdx) });
+        if (dur > pts[pts.length - 1].sec) pts.push({ sec: dur, y: maxScroll });
+        if (t >= pts[pts.length - 1].sec) return pts[pts.length - 1].y;
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (t >= pts[i].sec && t <= pts[i + 1].sec) {
+            const frac = (t - pts[i].sec) / Math.max(0.05, pts[i + 1].sec - pts[i].sec);
+            return pts[i].y + (pts[i + 1].y - pts[i].y) * frac;
+          }
+        }
+        return pts[0].y;
+      }
+      // No anchors: first lyric line on the reading line at 0:00, last one at the end of the audio
+      const first = nonEmptyLineIndices[0] ?? 0;
+      const lastLine = nonEmptyLineIndices[nonEmptyLineIndices.length - 1] ?? first;
+      const y0 = getScrollTopForLine(first);
+      const y1 = Math.max(y0, getScrollTopForLine(lastLine));
+      return y0 + (y1 - y0) * Math.max(0, Math.min(1, t / dur));
+    };
+
     const step = (now: number) => {
       raf = requestAnimationFrame(step);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const el = scrollRef.current;
       if (!el) return;
+
+      const b = backingRef.current;
+      if (b && b.status === 'playing' && b.durationSec > 0) {
+        // Locked to the backing tracks: position from the server clock, never integrated locally
+        const t = backingPosition(b);
+        elapsedRef.current = t;
+        uiSyncAcc += dt;
+        if (uiSyncAcc >= 0.12) {
+          uiSyncAcc = 0;
+          setElapsedSec(t);
+        }
+        if (recordingTiming || Date.now() < userScrollUntilRef.current) return;
+        const target = scrollTopAt(t, b.durationSec);
+        if (Math.abs(el.scrollTop - target) > 0.5) el.scrollTop = target;
+        return;
+      }
 
       const mult = jogOffset >= 0 ? 1 + jogOffset * 3 : Math.max(0, 1 + jogOffset);
 
@@ -273,7 +336,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
 
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [playing, speed, jogOffset, anchors, syncByDuration, activeSong, recordingTiming]);
+  }, [playing, speed, jogOffset, anchors, syncByDuration, activeSong, recordingTiming, nonEmptyLineIndices]);
 
   const stampLineAtCurrentTime = (lineIdx: number) => {
     const tag = `[[${formatTimeSec(elapsedRef.current)}]]`;
@@ -360,8 +423,9 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
     else document.exitFullscreen?.().catch(() => {});
   };
 
-  const modeLabel =
-    anchors.length > 0
+  const modeLabel = lockedToBacking
+    ? tr("Segue la base ({time})", { time: formatTimeSec(backing!.durationSec) })
+    : anchors.length > 0
       ? tr("Ancore a tempo ({n})", { n: anchors.length })
       : syncByDuration && activeSong
         ? tr("Durata brano ({time})", { time: formatTimeSec(activeSong.durationSec) })
@@ -380,17 +444,28 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       )}
 
       {/* Top Control Bar */}
-      <div className="shrink-0 px-2 sm:px-4 py-2 bg-stage-panel border-b border-stage-line flex flex-wrap items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-2.5 text-sm font-bold text-slate-200 min-w-0">
+      <div className="shrink-0 px-2 sm:px-4 py-1.5 sm:py-2 bg-stage-panel border-b border-stage-line flex flex-wrap items-center justify-between gap-2 z-20">
+        <div className="flex-1 sm:flex-none flex items-center gap-2.5 text-sm font-bold text-slate-200 min-w-0">
           <span className="truncate">
             {tr("Gobbo ·")} <span className="text-cyan-300">{activeSong?.title ?? tr("Nessun brano")}</span>
           </span>
-          <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[10px] font-mono-num shrink-0">
+          <span className={`px-2 py-0.5 rounded border text-[10px] font-mono-num shrink-0 inline-flex items-center gap-1 ${lockedToBacking ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' : 'bg-cyan-500/15 border-cyan-400/30 text-cyan-300'}`}>
+            {lockedToBacking && <Link2 className="w-3 h-3" />}
             {modeLabel}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setToolsOpen((v) => !v)}
+          aria-expanded={toolsOpen}
+          aria-label={tr("Altri comandi")}
+          className={`sm:hidden h-10 w-10 rounded-lg border flex items-center justify-center cursor-pointer shrink-0 ${toolsOpen ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50' : 'bg-[#141a27] text-slate-300 border-white/10'}`}
+        >
+          <MoreHorizontal className="w-5 h-5" />
+        </button>
+
+        <div className={`${toolsOpen ? 'flex' : 'hidden'} sm:flex w-full sm:w-auto flex-wrap items-center gap-1.5`}>
           {!recordingTiming ? (
             <button
               type="button"
@@ -481,19 +556,21 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       {/* Main Reading Viewport with 1/3 Reading Line + Fade Masks */}
       <div className="flex-1 relative min-h-0 flex">
         <div
-          className="pointer-events-none absolute left-0 right-12 z-10 border-y border-cyan-400/35 bg-cyan-400/[0.04] h-16 flex items-center"
+          className={`pointer-events-none absolute left-0 right-0 ${lockedToBacking ? '' : 'sm:right-12'} z-10 border-y border-cyan-400/35 bg-cyan-400/[0.04] h-16 flex items-center`}
           style={{ top: '30%' }}
         >
           <div className="w-2.5 h-2.5 rounded-full bg-cyan-400 ml-2 shadow-[0_0_10px_#22d3ee]" />
         </div>
 
-        <div className="pointer-events-none absolute top-0 left-0 right-12 h-24 bg-gradient-to-b from-black to-transparent z-10" />
-        <div className="pointer-events-none absolute bottom-0 left-0 right-12 h-28 bg-gradient-to-t from-black to-transparent z-10" />
+        <div className={`pointer-events-none absolute top-0 left-0 right-0 ${lockedToBacking ? '' : 'sm:right-12'} h-16 sm:h-24 bg-gradient-to-b from-black to-transparent z-10`} />
+        <div className={`pointer-events-none absolute bottom-0 left-0 right-0 ${lockedToBacking ? '' : 'sm:right-12'} h-16 sm:h-28 bg-gradient-to-t from-black to-transparent z-10`} />
 
         {/* Scrolling Script */}
         <div
           ref={scrollRef}
-          className="flex-1 overflow-y-auto px-6 sm:px-14"
+          onWheel={pauseLock}
+          onTouchMove={pauseLock}
+          className="flex-1 overflow-y-auto px-3 sm:px-14"
           style={{ transform: `scale(${mirrorX ? -1 : 1}, ${mirrorY ? -1 : 1})` }}
         >
           <div
@@ -529,7 +606,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
         </div>
 
         {/* Right Elastic Jog Speed Bar */}
-        <div className="w-12 shrink-0 bg-[#070a10] border-l border-white/10 flex flex-col items-center justify-center py-6 gap-2 z-20">
+        <div className={`${toolsOpen && !lockedToBacking ? 'flex' : 'hidden'} ${lockedToBacking ? '' : 'sm:flex'} w-12 shrink-0 bg-[#070a10] border-l border-white/10 flex-col items-center justify-center py-6 gap-2 z-20`}>
           <span className="text-[9px] font-mono-num text-cyan-400">4×</span>
           <input
             type="range"
@@ -549,8 +626,14 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       </div>
 
       {/* Bottom Transport Controls */}
-      <div className="shrink-0 px-2 sm:px-4 py-2 bg-stage-panel border-t border-stage-line flex flex-wrap items-center justify-between gap-2 sm:gap-3 z-20">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="shrink-0 px-2 sm:px-4 py-1.5 sm:py-2 bg-stage-panel border-t border-stage-line flex flex-wrap items-center justify-between gap-2 sm:gap-3 z-20">
+        <div className="flex flex-nowrap items-center gap-2 min-w-0">
+          {lockedToBacking ? (
+            <div className="h-12 px-3 sm:px-4 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-sm font-bold flex items-center gap-2 whitespace-nowrap" role="status">
+              <Link2 className="w-5 h-5 shrink-0" />
+              {tr("Agganciato alla base")}
+            </div>
+          ) : (<>
           <button
             type="button"
             onClick={() => {
@@ -587,17 +670,20 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
             {playing ? <Pause className="w-5 h-5" fill="currentColor" /> : <Play className="w-5 h-5" fill="currentColor" />}
             {playing ? tr("Pausa (Spazio)") : tr("Avvia (Spazio)")}
           </button>
+          </>)}
           <div className="px-3 h-12 rounded-xl bg-stage-bg border border-stage-line flex items-center gap-1.5 whitespace-nowrap font-mono-num text-base sm:text-lg font-bold text-cyan-300">
             <Timer className="w-4 h-4" />
             <span>{formatTimeSec(elapsedSec)}</span>
-            {activeSong && (
+            {lockedToBacking ? (
+              <span className="text-slate-500">/ {formatTimeSec(backing!.durationSec)}</span>
+            ) : activeSong ? (
               <span className="text-slate-500">/ {formatTimeSec(activeSong.durationSec)}</span>
-            )}
+            ) : null}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {anchors.length === 0 && (
+        <div className={`${toolsOpen ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-2 text-xs`}>
+          {anchors.length === 0 && !lockedToBacking && (
             <button
               type="button"
               onClick={() => setSyncByDuration((v) => !v)}
@@ -611,7 +697,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
             </button>
           )}
 
-          <div className="flex items-center gap-1 bg-stage-bg px-1.5 sm:px-2 h-12 rounded-xl border border-stage-line">
+          {!lockedToBacking && <div className="flex items-center gap-1 bg-stage-bg px-1.5 sm:px-2 h-12 rounded-xl border border-stage-line">
             <span className="text-slate-400 text-[11px]">{tr("Vel")}</span>
             <button
               type="button"
@@ -628,7 +714,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
             >
               +
             </button>
-          </div>
+          </div>}
 
           <div className="flex items-center gap-1 bg-stage-bg px-1.5 sm:px-2 h-12 rounded-xl border border-stage-line">
             <button

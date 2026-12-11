@@ -3,6 +3,11 @@ import type { Setlist, SetlistMarker, ShowState, Song } from '@aura18/shared';
 import { ArrowDown, ArrowUp, Check, GripVertical, Plus, Printer, Settings2, SplitSquareVertical, Trash2, X } from 'lucide-react';
 
 import { tr } from '@aura18/shared';
+import { HoldButton } from './HoldButton';
+
+/** Hold time to change song from the setlist while the backing tracks play */
+export const SONG_CHANGE_HOLD_MS = 1000;
+
 export const formatDuration = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
   const h = Math.floor(s / 3600);
@@ -24,8 +29,15 @@ interface SetlistPanelProps {
   activeSetlist: Setlist | null;
   setlistSongs: Song[];
   activeSong: Song | null;
-  onActivateSong: (song: Song) => void;
+  /** held = changed with a deliberate hold (sent as confirm while the show is locked) */
+  onActivateSong: (song: Song, held?: boolean) => void;
   onRefreshShow: (show: ShowState) => void;
+  /** Backing tracks playing: a row changes song only after a hold */
+  locked?: boolean;
+  /** A locked row was only tapped: explain that it needs a hold */
+  onLockedTap?: () => void;
+  /** Performance mode: no edit, delete, reorder or setlist switching on the stage screen */
+  performanceMode?: boolean;
 }
 
 async function post(url: string, body: unknown, method = 'POST') {
@@ -41,7 +53,11 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
   activeSong,
   onActivateSong,
   onRefreshShow,
+  locked = false,
+  onLockedTap,
+  performanceMode = false,
 }) => {
+  const editable = !performanceMode;
   const [creating, setCreating] = useState<string | null>(null);
   const [editing, setEditing] = useState<Pick<Setlist, 'name' | 'date' | 'venue'> | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -148,7 +164,12 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
   const renderMarker = (m: SetlistMarker, pos: number) => (
     <div key={m.id} className="flex items-center gap-2 pt-2 pb-1 px-1 border-b border-amber-400/30">
       <SplitSquareVertical className="w-4 h-4 text-amber-300 shrink-0" aria-hidden />
-      {renaming?.id === m.id ? (
+      {!editable ? (
+        <span className="flex-1 text-sm font-bold text-amber-200">
+          {m.label}
+          {pos < setlistSongs.length && <span className="ml-2 font-normal text-[11px] text-slate-400">{formatDuration(blockDuration(m.index))}</span>}
+        </span>
+      ) : renaming?.id === m.id ? (
         <form
           className="flex-1 flex gap-1.5"
           onSubmit={(e) => {
@@ -168,6 +189,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
           {pos < setlistSongs.length && <span className="ml-2 font-normal text-[11px] text-slate-400">{formatDuration(blockDuration(m.index))}</span>}
         </button>
       )}
+      {editable && (<>
       <button type="button" disabled={m.index <= 0} onClick={() => updateMarker(m.id, { index: m.index - 1 })} className="p-1.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {label} su", { label: m.label })}>
         <ArrowUp className="w-3.5 h-3.5" />
       </button>
@@ -177,14 +199,19 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
       <button type="button" onClick={() => deleteMarker(m.id)} className="p-1.5 text-slate-400 hover:text-red-400 cursor-pointer" aria-label={tr("Elimina {label}", { label: m.label })}>
         <X className="w-3.5 h-3.5" />
       </button>
+      </>)}
     </div>
   );
 
   return (
-    <div className="lg:col-span-6 console-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+    <div className={`${editable ? 'lg:col-span-6' : 'lg:col-span-12'} console-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3`}>
       {/* Choose / create */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {creating !== null ? (
+        {!editable ? (
+          <div className="flex items-center gap-2 min-w-0 text-base font-extrabold text-cyan-300 truncate">
+            {activeSetlist?.name ?? tr("Scaletta")} <span className="text-xs font-semibold text-slate-400">({setlistSongs.length})</span>
+          </div>
+        ) : creating !== null ? (
           <form
             className="flex-1 flex gap-2"
             onSubmit={(e) => {
@@ -246,7 +273,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
       </div>
 
       {/* Setlist settings */}
-      {editing && activeSetlist && (
+      {editable && editing && activeSetlist && (
         <form
           className="flex flex-col gap-2 p-3 rounded-xl bg-[#080b12] border border-white/10"
           onSubmit={async (e) => {
@@ -305,7 +332,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
             {activeSetlist.date || activeSetlist.venue ? ' — ' : ''}
             {setlistSongs.length} {tr("brani, durata")} {formatDuration(total)}
           </span>
-          <span className="flex items-center gap-1">
+          {editable && <span className="flex items-center gap-1">
             {tr("Aggiungi:")}
             {[tr('Set'), tr('Pausa'), tr('Bis')].map((l) => (
               <button
@@ -317,7 +344,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                 {l}
               </button>
             ))}
-          </span>
+          </span>}
         </div>
       )}
 
@@ -337,7 +364,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                   .filter((m) => m.index === idx)
                   .map((m) => renderMarker(m, idx))}
                 <div
-                  draggable
+                  draggable={editable}
                   onDragStart={(e) => {
                     setDragFrom(idx);
                     e.dataTransfer.effectAllowed = 'move';
@@ -366,8 +393,17 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                         : `bg-stage-panel border-stage-line hover:border-white/25 ${isDone ? 'opacity-55' : ''}`
                   } ${dragOver === idx && dragFrom !== idx ? 'ring-2 ring-cyan-400/70' : ''} ${dragFrom === idx ? 'opacity-50' : ''}`}
                 >
-                  <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab hidden sm:block" aria-hidden />
-                  <button type="button" onClick={() => onActivateSong(song)} className="flex-1 text-left flex items-center gap-3 cursor-pointer min-w-0">
+                  {editable && <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab hidden sm:block" aria-hidden />}
+                  <HoldButton
+                    holdMs={locked && !isActive ? SONG_CHANGE_HOLD_MS : 0}
+                    onConfirm={() => onActivateSong(song, locked)}
+                    onShortPress={onLockedTap}
+                    holdingLabel={<span className="text-base sm:text-lg font-extrabold text-white">{tr("Tieni premuto…")} {song.title}</span>}
+                    fillClassName="bg-cyan-400/25"
+                    innerClassName="flex items-center gap-3 min-w-0"
+                    title={locked && !isActive ? tr("Base in riproduzione: tieni premuto per cambiare brano") : undefined}
+                    className="flex-1 self-stretch text-left flex items-center gap-3 cursor-pointer min-w-0 rounded-lg"
+                  >
                     <span className={`w-9 h-9 rounded-lg border flex items-center justify-center text-sm font-mono-num font-bold shrink-0 ${isActive ? 'bg-stage-now text-black border-stage-now' : 'bg-stage-bg border-stage-line text-cyan-300'}`}>
                       {idx + 1}
                     </span>
@@ -380,8 +416,8 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                         <span className="font-mono-num">{formatDuration(song.durationSec || 0)}</span>
                       </div>
                     </div>
-                  </button>
-                  <div className="flex items-center gap-0.5 shrink-0">
+                  </HoldButton>
+                  {editable && <div className="flex items-center gap-0.5 shrink-0">
                     <button type="button" disabled={idx === 0} onClick={() => moveSong(idx, idx - 1)} className="w-9 h-10 sm:w-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-25 cursor-pointer" aria-label={tr("Sposta {title} su", { title: song.title })}>
                       <ArrowUp className="w-4 h-4" />
                     </button>
@@ -391,7 +427,7 @@ export const SetlistPanel: React.FC<SetlistPanelProps> = ({
                     <button type="button" onClick={() => removeSong(idx)} className="w-9 h-10 sm:w-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-400 hover:bg-white/5 cursor-pointer" title={tr("Togli dalla scaletta")} aria-label={tr("Togli {title} dalla scaletta", { title: song.title })}>
                       <Trash2 className="w-4 h-4" />
                     </button>
-                  </div>
+                  </div>}
                 </div>
               </React.Fragment>
             );

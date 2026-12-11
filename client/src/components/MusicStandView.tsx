@@ -26,7 +26,9 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  MoreHorizontal,
 } from 'lucide-react';
+import { backingPosition, type BackingView } from './BackingBar';
 
 interface PedalMap {
   nextSong: string;
@@ -73,10 +75,13 @@ interface MusicStandViewProps {
   followLeader?: boolean;
   bpmFlash?: boolean;
   stageSync?: StageLiveSync | null;
-  /** While the backing tracks play this song: how far through it we are (0..1) */
-  backingRatio?: number | null;
+  /** The backing tracks playing THIS song: the page follows their position (real audio length) */
+  backing?: BackingView | null;
+  /** Backing tracks playing (any song): changing song needs a hold */
+  songLocked?: boolean;
   onSendStageSync?: (patch: Partial<StageLiveSync>) => void;
-  onActivateSong: (song: Song) => void;
+  /** held = changed with a deliberate hold */
+  onActivateSong: (song: Song, held?: boolean) => void;
   onRefreshShow: (next: ShowState) => void;
 }
 
@@ -90,16 +95,28 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
   followLeader = false,
   bpmFlash = false,
   stageSync = null,
-  backingRatio = null,
+  backing = null,
+  songLocked = false,
   onSendStageSync,
   onActivateSong,
   onRefreshShow,
 }) => {
-  /** The backing tracks are playing this song: changing song needs a hold */
-  const songLocked = backingRatio !== null;
   const [roleId, setRoleId] = useState<string>(() => localStorage.getItem('aura18.standRole') ?? 'default');
   const [transpose, setTranspose] = useState<number>(0);
-  const [fontSize, setFontSize] = useState<number>(19);
+  /** Readable from 1-2 m: 32 px lyrics (25 px chords) on a tablet, 24 px on a phone; remembered per device */
+  const [fontSize, setFontSizeState] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('aura18.standFont'));
+    if (saved >= 13 && saved <= 64) return saved;
+    return window.innerWidth >= 768 ? 32 : 24;
+  });
+  const setFontSize = (fn: (f: number) => number) =>
+    setFontSizeState((f) => {
+      const v = fn(f);
+      localStorage.setItem('aura18.standFont', String(v));
+      return v;
+    });
+  /** Phone: the controls live behind "⋯" so the music gets the screen */
+  const [toolsOpen, setToolsOpen] = useState<boolean>(false);
   const [darkStage, setDarkStage] = useState<boolean>(true);
   const [compact, setCompact] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -172,14 +189,30 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
     }
   }, [followLeader, isLeader, stageSync?.scrollRatio, stageSync?.updatedAt, activeSong.id]);
 
-  // Follow the backing tracks: the page scrolls along with the song
+  // Follow the backing tracks: the page is locked to their position (interpolated every frame,
+  // over the real audio length). A finger on the page pauses following for a few seconds (look ahead).
+  const backingRef = useRef<BackingView | null>(backing);
+  backingRef.current = backing;
+  const userScrollUntilRef = useRef(0);
+  const following = Boolean(backing && backing.status === 'playing' && backing.durationSec > 0);
   useEffect(() => {
-    if (backingRatio === null) return;
-    const el = scrollAreaRef.current;
-    if (!el) return;
-    const targetTop = Math.max(0, Math.min(1, backingRatio)) * Math.max(0, el.scrollHeight - el.clientHeight);
-    if (Math.abs(el.scrollTop - targetTop) > 4) el.scrollTo({ top: targetTop, behavior: 'smooth' });
-  }, [backingRatio]);
+    if (!following) return;
+    let raf = 0;
+    const step = () => {
+      raf = requestAnimationFrame(step);
+      const b = backingRef.current;
+      const el = scrollAreaRef.current;
+      if (!b || !el || b.durationSec <= 0 || Date.now() < userScrollUntilRef.current) return;
+      const ratio = Math.max(0, Math.min(1, backingPosition(b) / b.durationSec));
+      const targetTop = ratio * Math.max(0, el.scrollHeight - el.clientHeight);
+      if (Math.abs(el.scrollTop - targetTop) > 0.5) el.scrollTop = targetTop;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [following]);
+  const pauseFollow = () => {
+    if (following) userScrollUntilRef.current = Date.now() + 4000;
+  };
 
   // Apply role default transposition when switching role
   useEffect(() => {
@@ -487,7 +520,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="shrink-0 px-4 py-3 bg-[#0c1019] border-b border-white/10 flex flex-col gap-2">
+        <div className="shrink-0 px-3 sm:px-4 py-2 sm:py-3 bg-[#0c1019] border-b border-white/10 flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Clickable Title opens quick Setlist selector */}
             <div className="flex items-center gap-2.5 min-w-0">
@@ -510,8 +543,18 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setToolsOpen((v) => !v)}
+              aria-expanded={toolsOpen}
+              aria-label={tr("Altri comandi")}
+              className={`sm:hidden h-11 w-11 rounded-lg border flex items-center justify-center cursor-pointer ${toolsOpen ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50' : 'bg-[#141a27] text-slate-300 border-white/10'}`}
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+
             {/* Right Controls: Role, Transpose, Zoom, Dark, Draw, Pedal, Compact, Fullscreen */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className={`${toolsOpen ? 'flex' : 'hidden'} sm:flex w-full sm:w-auto flex-wrap items-center gap-1.5`}>
               <select
                 value={roleId}
                 onChange={(e) => setRoleId(e.target.value)}
@@ -556,7 +599,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFontSize((f) => Math.min(36, f + 2))}
+                  onClick={() => setFontSize((f) => Math.min(64, f + 2))}
                   className="w-8 h-8 rounded-md bg-[#151c2c] text-white font-bold cursor-pointer"
                 >
                   A+
@@ -654,7 +697,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             </div>
 
             {nextSong && (
-              <div className="text-amber-300 font-semibold">
+              <div className="hidden sm:block text-amber-300 font-semibold">
                 {tr("A seguire:")} {nextSong.title} <span className="text-slate-400 font-normal">({nextSong.key})</span>
               </div>
             )}
@@ -679,6 +722,8 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
       {/* Main Sheet + Synchronized Annotation Canvas Overlay */}
       <div
         ref={scrollAreaRef}
+        onWheel={pauseFollow}
+        onTouchMove={pauseFollow}
         onScroll={(e) => {
           if (!isLeader || !onSendStageSync) return;
           const now = Date.now();
@@ -691,7 +736,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             scrollRatio: Math.max(0, Math.min(1, el.scrollTop / maxScroll)),
           });
         }}
-        className="flex-1 overflow-y-auto p-4 relative"
+        className="flex-1 overflow-y-auto p-1.5 sm:p-4 relative"
       >
         <div
           ref={sheetBoxRef}
@@ -702,7 +747,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
           {activeSong.pdfVersion ? (
             <PdfPages url={`/api/show/songs/${encodeURIComponent(activeSong.id)}/pdf?v=${activeSong.pdfVersion}`} dark={darkStage} />
           ) : (
-            <div className="p-6 sm:p-8 leading-relaxed" style={{ fontSize: `${fontSize}px` }}>
+            <div className="px-3 py-4 sm:p-8 leading-relaxed" style={{ fontSize: `${fontSize}px` }}>
               {activeSong.notes && (
                 <div className="mb-5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-300 text-sm">
                   ★ {activeSong.notes}
@@ -845,7 +890,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
           <HoldButton
             holdMs={songLocked ? SONG_CHANGE_HOLD_MS : 0}
             disabled={!prevSong}
-            onConfirm={() => prevSong && onActivateSong(prevSong)}
+            onConfirm={() => prevSong && onActivateSong(prevSong, true)}
             holdingLabel={tr("Tieni…")}
             title={songLocked ? tr("Basi in corso: tieni premuto per cambiare brano") : undefined}
             className="max-w-[40%] min-w-0 px-3 sm:px-4 h-12 rounded-xl bg-stage-raised hover:bg-[#1e2940] border border-stage-line disabled:opacity-30 text-slate-200 text-sm font-bold flex items-center gap-1 cursor-pointer"
@@ -864,7 +909,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
           <HoldButton
             holdMs={songLocked ? SONG_CHANGE_HOLD_MS : 0}
             disabled={!nextSong}
-            onConfirm={() => nextSong && onActivateSong(nextSong)}
+            onConfirm={() => nextSong && onActivateSong(nextSong, true)}
             holdingLabel={tr("Tieni…")}
             title={songLocked ? tr("Basi in corso: tieni premuto per cambiare brano") : undefined}
             className="max-w-[60%] min-w-0 px-3 sm:px-4 h-12 rounded-xl bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-sm sm:text-base font-bold flex items-center gap-1.5 cursor-pointer"
@@ -898,14 +943,20 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               </button>
             </div>
             <div className="overflow-y-auto flex flex-col gap-1.5">
+              {songLocked && (
+                <p className="text-xs text-amber-200/90 pb-1">{tr("Basi in corso: tieni premuto per cambiare brano")}</p>
+              )}
               {setlistSongs.map((s, idx) => (
-                <button
+                <HoldButton
                   key={`${s.id}-${idx}`}
-                  type="button"
-                  onClick={() => {
-                    onActivateSong(s);
+                  holdMs={songLocked && s.id !== activeSong.id ? SONG_CHANGE_HOLD_MS : 0}
+                  onConfirm={() => {
+                    onActivateSong(s, true);
                     setSetlistPopupOpen(false);
                   }}
+                  holdingLabel={<span className="font-bold text-sm">{tr("Tieni…")}</span>}
+                  fillClassName="bg-cyan-400/25"
+                  innerClassName="flex-1 flex items-center justify-between min-w-0"
                   className={`px-3 py-2.5 rounded-xl text-left border flex items-center justify-between cursor-pointer ${
                     s.id === activeSong.id
                       ? 'bg-cyan-500/20 border-cyan-400 text-white'
@@ -918,7 +969,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                   <span className="text-xs font-mono-num text-cyan-300">
                     {s.key} · {s.bpm}
                   </span>
-                </button>
+                </HoldButton>
               ))}
             </div>
           </div>

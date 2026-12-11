@@ -85,8 +85,11 @@ export interface LinkStatus {
 /** A Play/Stop that did not reach AURA (never queued and sent later) */
 export interface CommandNotice {
   kind: 'play' | 'stop';
-  /** offline: not sent at all; unconfirmed: sent, no answer in time; late: arrived too late, dropped */
-  reason: 'offline' | 'unconfirmed' | 'late';
+  /**
+   * offline: not sent at all; unconfirmed: sent, no answer in time; late: arrived too late, dropped;
+   * already_playing: Play refused because a song is already playing (a restart needs the explicit hold)
+   */
+  reason: 'offline' | 'unconfirmed' | 'late' | 'already_playing';
   at: number;
 }
 
@@ -276,7 +279,9 @@ export function useMixerStore() {
             if (p) {
               clearTimeout(p.timer);
               pendingCmdsRef.current.delete(msg.cmdId);
-              if (!msg.ok) setCommandNotice({ kind: p.kind, reason: 'late', at: Date.now() });
+              // Newer servers say why (reason); older ones only refuse late commands
+              const why = (msg as { reason?: string }).reason;
+              if (!msg.ok) setCommandNotice({ kind: p.kind, reason: why === 'already_playing' ? 'already_playing' : 'late', at: Date.now() });
             }
           } else if (msg.type === 'full_state') {
             setState(msg.state);
@@ -507,7 +512,15 @@ export function useMixerStore() {
     setCommandNotice((n) => (n?.kind === kind ? null : n));
     return true;
   }, []);
-  const backingPlay = useCallback((songId?: string, force?: boolean) => sendTimed({ type: 'backing_play', songId, force }), [sendTimed]);
+  /**
+   * restart: start again from 0 even if this song is playing / has a resume point. Sent only from
+   * an explicit hold-to-restart; a plain Play while playing is refused by the server.
+   */
+  const backingPlay = useCallback(
+    (songId?: string, force?: boolean, restart?: boolean) =>
+      sendTimed({ type: 'backing_play', songId, force, ...(restart ? { restart: true } : {}) } as Extract<ClientWsMessage, { type: 'backing_play' }>),
+    [sendTimed],
+  );
   const backingStop = useCallback(() => sendTimed({ type: 'backing_stop' }), [sendTimed]);
   const backingResume = useCallback(
     (action: 'resume' | 'force' | 'dismiss') =>

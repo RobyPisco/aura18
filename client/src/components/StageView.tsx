@@ -28,7 +28,11 @@ import {
   Send,
   Zap,
   Wand2,
+  Lock,
+  LockOpen,
+  WifiOff,
 } from 'lucide-react';
+import type { LinkStatus } from '../hooks/useMixerStore';
 import { MetronomeTimerPanel } from './MetronomeTimerPanel';
 import { MusicStandView } from './MusicStandView';
 import { SetlistPanel, formatDuration } from './SetlistPanel';
@@ -52,7 +56,7 @@ interface StageViewProps {
   /** Backing tracks (null until the server answers) */
   backing?: BackingView | null;
   canControlBacking?: boolean;
-  onBackingPlay?: (songId?: string, force?: boolean) => void;
+  onBackingPlay?: (songId?: string, force?: boolean, restart?: boolean) => void;
   onBackingStop?: () => void;
   onBackingRescan?: () => void;
   /** After a crash: resume the interrupted song / forget it */
@@ -64,7 +68,12 @@ interface StageViewProps {
   onBackingRepeat?: () => void;
   onBackingSettings?: (s: { announceNext?: boolean; announceLang?: Lang }) => void;
   onRefreshShow: (next: ShowState) => void;
+  /** Link to AURA (offline banner, transport disabled) */
+  link?: LinkStatus;
 }
+
+/** The link must stay down this long before the stage shows OFFLINE (a Wi-Fi blip shows nothing) */
+const OFFLINE_AFTER_MS = 1500;
 
 export const StageView: React.FC<StageViewProps> = ({
   show,
@@ -81,6 +90,7 @@ export const StageView: React.FC<StageViewProps> = ({
   onSendStageSync,
   onSendStageCue,
   onRefreshShow,
+  link,
 }) => {
   const [subTab, setSubTab] = useState<StageSubTab>(() => {
     const v = new URLSearchParams(window.location.search).get('view');
@@ -107,6 +117,33 @@ export const StageView: React.FC<StageViewProps> = ({
   /** PDF chosen for a song not saved yet: uploaded right after the first save */
   const [pendingPdf, setPendingPdf] = useState<File | null>(null);
   const [pdfMessage, setPdfMessage] = useState<string | null>(null);
+  /** Performance mode chosen by hand (remembered on this device); also on by itself while the backing plays */
+  const [manualLock, setManualLockState] = useState<boolean>(() => localStorage.getItem('aura18.performanceMode') === '1');
+  const setManualLock = (v: boolean) => {
+    setManualLockState(v);
+    localStorage.setItem('aura18.performanceMode', v ? '1' : '0');
+  };
+  const [lockNotice, setLockNotice] = useState<{ text: string; tone: 'info' | 'warn' } | null>(null);
+  const lockNoticeTimer = React.useRef<number | null>(null);
+  const flashLockNotice = (text: string, tone: 'info' | 'warn' = 'info', ms = 3200) => {
+    setLockNotice({ text, tone });
+    if (lockNoticeTimer.current) window.clearTimeout(lockNoticeTimer.current);
+    lockNoticeTimer.current = window.setTimeout(() => setLockNotice(null), ms);
+  };
+  useEffect(() => () => {
+    if (lockNoticeTimer.current) window.clearTimeout(lockNoticeTimer.current);
+  }, []);
+
+  // Offline: link down for more than a blip
+  const [linkNow, setLinkNow] = useState(() => Date.now());
+  const linkDown = Boolean(link && link.status !== 'online');
+  useEffect(() => {
+    if (!linkDown) return;
+    setLinkNow(Date.now());
+    const t = window.setInterval(() => setLinkNow(Date.now()), 500);
+    return () => window.clearInterval(t);
+  }, [linkDown, link?.since]);
+  const offline = Boolean(link && linkDown && linkNow - link.since >= OFFLINE_AFTER_MS);
 
   useEffect(() => {
     fetch('/api/snapshots')
@@ -132,13 +169,49 @@ export const StageView: React.FC<StageViewProps> = ({
   const prevSong = activeIdx > 0 ? setlistSongs[activeIdx - 1] : null;
   const nextSong = activeIdx >= 0 && activeIdx < setlistSongs.length - 1 ? setlistSongs[activeIdx + 1] : null;
 
-  const activateSong = async (song: Song) => {
-    const r = await fetch('/api/show/activate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ activeSetlistId: activeSetlist?.id ?? null, activeSongId: song.id }),
-    });
-    const d = await r.json();
+  /** Backing tracks playing: the show is locked (song change only with a hold, no editing) */
+  const showLocked = backing?.status === 'playing';
+  const performanceMode = manualLock || showLocked;
+
+  /**
+   * held: the user held the control on purpose. Only then, while the backing plays, is the change
+   * sent with confirm (the server refuses it otherwise with 409 show_locked).
+   */
+  const activateSong = async (song: Song, held = false) => {
+    if (showLocked && song.id === activeSong?.id) return;
+    if (showLocked && !held) {
+      flashLockNotice(tr("Base in riproduzione: tieni premuto il brano per cambiarlo."));
+      return;
+    }
+    let r: Response;
+    try {
+      r = await fetch('/api/show/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activeSetlistId: activeSetlist?.id ?? null, activeSongId: song.id, ...(held ? { confirm: true } : {}) }),
+      });
+    } catch {
+      flashLockNotice(tr("AURA non raggiungibile: brano non cambiato."), 'warn');
+      return;
+    }
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 409 || d.error === 'show_locked') {
+      const playingTitle = show.songs.find((s) => s.id === d.playingSongId)?.title;
+      flashLockNotice(
+        held
+          ? tr("AURA ha rifiutato il cambio: la base sta suonando. Fermala prima di cambiare brano.")
+          : playingTitle
+            ? tr("Brano non cambiato: sta suonando “{title}”. Tieni premuto per cambiare.", { title: playingTitle })
+            : tr("Brano non cambiato: la base sta suonando. Tieni premuto per cambiare."),
+        'warn',
+        5000,
+      );
+      return;
+    }
+    if (!r.ok) {
+      flashLockNotice(tr("Brano non cambiato."), 'warn');
+      return;
+    }
     if (d.show) onRefreshShow(d.show);
     const notes: string[] = [];
     if (song.snapshotId) notes.push('Snapshot XR18 caricato');
@@ -235,7 +308,29 @@ export const StageView: React.FC<StageViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-stage-bg">
-      <ResumeBanner backing={backing} canControl={canControlBacking} onAction={onBackingResume} />
+      {offline && (
+        <div className="shrink-0 px-3 sm:px-4 py-2.5 bg-red-600 text-white flex items-center gap-3" role="alert">
+          <WifiOff className="w-7 h-7 shrink-0" />
+          <div className="min-w-0">
+            <div className="text-xl sm:text-2xl font-extrabold tracking-wide leading-none">{tr("OFFLINE")}</div>
+            <div className="text-xs sm:text-sm font-semibold text-red-100">
+              {tr("AURA non raggiungibile: Play e Stop disattivati, tempo fermo all’ultimo dato. La base continua sul PC.")}
+            </div>
+          </div>
+        </div>
+      )}
+      <ResumeBanner backing={backing} canControl={canControlBacking} onAction={onBackingResume} offline={offline} />
+      {lockNotice && (
+        <div
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-5 py-3 rounded-2xl border shadow-2xl text-sm sm:text-base font-bold flex items-center gap-2 ${
+            lockNotice.tone === 'warn' ? 'bg-amber-950/95 border-amber-400/70 text-amber-100' : 'bg-cyan-950/95 border-cyan-400/60 text-cyan-100'
+          }`}
+          role="status"
+        >
+          <Lock className="w-5 h-5 shrink-0" />
+          {lockNotice.text}
+        </div>
+      )}
       {autoNotice && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-cyan-950/95 border border-cyan-400/60 text-cyan-200 text-xs font-semibold shadow-2xl flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-cyan-400" />
@@ -272,6 +367,23 @@ export const StageView: React.FC<StageViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* Performance mode: hides editing on the stage screen (always on while the backing plays) */}
+          <button
+            type="button"
+            onClick={() => setManualLock(!manualLock)}
+            aria-pressed={performanceMode}
+            className={`h-10 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border whitespace-nowrap cursor-pointer transition-all ${
+              performanceMode ? 'bg-rose-500/20 text-rose-100 border-rose-400/60' : 'bg-stage-raised text-slate-400 border-stage-line hover:text-white'
+            }`}
+            title={
+              showLocked && !manualLock
+                ? tr("Modalità concerto attiva da sola mentre suona la base")
+                : tr("Modalità concerto: nasconde modifica, elimina e riordino della scaletta")
+            }
+          >
+            {performanceMode ? <Lock className="w-3.5 h-3.5" /> : <LockOpen className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{tr("Concerto")}</span>
+          </button>
           {/* Leader / Follow Sync Toggle */}
           <button
             type="button"
@@ -399,6 +511,9 @@ export const StageView: React.FC<StageViewProps> = ({
           }}
           canControl={canControlBacking}
           onPlay={onBackingPlay}
+          onResume={onBackingResume}
+          offline={offline}
+          staleSince={link?.since ?? null}
           onStop={onBackingStop}
           onRescan={onBackingRescan}
           onRepeat={onBackingRepeat}
@@ -420,7 +535,8 @@ export const StageView: React.FC<StageViewProps> = ({
           followLeader={followLeader}
           bpmFlash={bpmFlash || Boolean(followLeader && stageSync?.bpmFlash)}
           stageSync={stageSync}
-          backingRatio={backingFollows && backing!.durationSec > 0 ? backing!.positionSec / backing!.durationSec : null}
+          backing={backingFollows ? backing : null}
+          songLocked={showLocked}
           onSendStageSync={onSendStageSync}
           onActivateSong={activateSong}
           onRefreshShow={onRefreshShow}
@@ -433,6 +549,7 @@ export const StageView: React.FC<StageViewProps> = ({
           isLeader={isLeader}
           followLeader={followLeader}
           followBacking={backingFollows}
+          backing={backingFollows ? backing : null}
           stageSync={stageSync}
           onSendStageSync={onSendStageSync}
           onRefreshShow={onRefreshShow}
@@ -460,7 +577,7 @@ export const StageView: React.FC<StageViewProps> = ({
 
       {subTab === 'setlist' && (
         <div className="flex-1 overflow-y-auto p-4 min-h-0">
-          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className={`${performanceMode ? 'max-w-3xl' : 'max-w-6xl'} mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4`}>
             <SetlistPanel
               show={show}
               activeSetlist={activeSetlist}
@@ -468,8 +585,20 @@ export const StageView: React.FC<StageViewProps> = ({
               activeSong={activeSong}
               onActivateSong={activateSong}
               onRefreshShow={onRefreshShow}
+              locked={showLocked}
+              onLockedTap={() => flashLockNotice(tr("Base in riproduzione: tieni premuto il brano per cambiarlo."))}
+              performanceMode={performanceMode}
             />
+            {performanceMode && (
+              <p className="lg:col-span-12 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                {showLocked && !manualLock
+                  ? tr("Modalità concerto: modifiche nascoste mentre suona la base.")
+                  : tr("Modalità concerto: modifiche nascoste. Tocca “Concerto” in alto per sbloccare.")}
+              </p>
+            )}
             {/* Right: Repertoire & Song Editor */}
+            {!performanceMode && (
             <div className="lg:col-span-6 console-panel rounded-2xl p-4 flex flex-col gap-3">
               {editingSong ? (
                 <form onSubmit={saveSong} className="flex flex-col gap-2.5">
@@ -778,6 +907,7 @@ export const StageView: React.FC<StageViewProps> = ({
                 </>
               )}
             </div>
+            )}
           </div>
         </div>
       )}
