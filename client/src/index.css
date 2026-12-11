@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Stage screens (setlist, backing transport, music stand, teleprompter): one palette,
+   readable at 2-3 m on a dark stage. Used as bg-stage-panel, text-stage-next, ... */
+@theme {
+  --color-stage-bg: #07090e;
+  --color-stage-panel: #0c1018;
+  --color-stage-raised: #131a27;
+  --color-stage-line: rgb(255 255 255 / 0.09);
+  --color-stage-muted: #94a3b8;
+  --color-stage-now: #22d3ee;
+  --color-stage-next: #fbbf24;
+  --color-stage-go: #10b981;
+  --color-stage-stop: #dc2626;
+  --color-stage-warn: #f59e0b;
+}
+
 @layer base {
   :root {
     color-scheme: dark;

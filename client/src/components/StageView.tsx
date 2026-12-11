@@ -230,7 +230,7 @@ export const StageView: React.FC<StageViewProps> = ({
   );
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#090b10]">
+    <div className="flex-1 flex flex-col min-h-0 bg-stage-bg">
       {autoNotice && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-cyan-950/95 border border-cyan-400/60 text-cyan-200 text-xs font-semibold shadow-2xl flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-cyan-400" />
@@ -239,7 +239,7 @@ export const StageView: React.FC<StageViewProps> = ({
       )}
 
       {/* Sub-Navigation */}
-      <div className="h-9 sm:h-11 shrink-0 px-2 sm:px-4 bg-[#0d111a] border-b border-white/[0.07] flex items-center justify-between gap-1.5 sm:gap-2 overflow-x-auto">
+      <div className="h-12 sm:h-14 shrink-0 px-2 sm:px-4 bg-stage-panel border-b border-stage-line flex items-center justify-between gap-1.5 sm:gap-2 overflow-x-auto">
         <div className="flex items-center gap-1 sm:gap-1.5">
           {(
             [
@@ -253,13 +253,14 @@ export const StageView: React.FC<StageViewProps> = ({
               key={id}
               type="button"
               onClick={() => setSubTab(id)}
-              className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 border whitespace-nowrap cursor-pointer transition-all ${
+              aria-pressed={subTab === id}
+              className={`h-10 sm:h-11 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border whitespace-nowrap cursor-pointer transition-all ${
                 subTab === id
-                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
-                  : 'bg-[#121724] text-slate-400 border-white/[0.06] hover:text-white'
+                  ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60'
+                  : 'bg-stage-raised text-slate-300 border-stage-line hover:text-white'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               {label}
             </button>
           ))}
@@ -280,12 +281,12 @@ export const StageView: React.FC<StageViewProps> = ({
                 setFollowLeader(false);
               }
             }}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-all ${
+            className={`h-10 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border whitespace-nowrap cursor-pointer transition-all ${
               isLeader
                 ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
                 : followLeader
                   ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                  : 'bg-[#121724] text-slate-400 border-white/10'
+                  : 'bg-stage-raised text-slate-400 border-stage-line'
             }`}
             title={tr("Cicla tra: Regia Leader (guida gli altri tablet), Segui Leader (sincronizzato) o Libero")}
           >
@@ -301,10 +302,10 @@ export const StageView: React.FC<StageViewProps> = ({
               setBpmFlash(next);
               if (isLeader && onSendStageSync) onSendStageSync({ bpmFlash: next });
             }}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border cursor-pointer transition-all ${
+            className={`h-10 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border whitespace-nowrap cursor-pointer transition-all ${
               bpmFlash
                 ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.3)]'
-                : 'bg-[#121724] text-slate-400 border-white/10 hover:text-white'
+                : 'bg-stage-raised text-slate-400 border-stage-line hover:text-white'
             }`}
             title={tr("Lampeggio visivo silenzioso del BPM sul leggio")}
           >
@@ -318,7 +319,7 @@ export const StageView: React.FC<StageViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCueMenuOpen((v) => !v)}
-                className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="h-10 px-2.5 sm:px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-[11px] sm:text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 title={tr("Invia un avviso gigante silenzioso di 4 secondi a tutti gli schermi della band")}
               >
                 <MessageSquareWarning className="w-3.5 h-3.5 text-rose-400" />
@@ -328,7 +329,7 @@ export const StageView: React.FC<StageViewProps> = ({
               {cueMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setCueMenuOpen(false)} />
-                  <div className="absolute right-0 top-9 z-50 w-72 rounded-2xl bg-[#111728] border border-white/15 shadow-2xl p-3 flex flex-col gap-2">
+                  <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl bg-[#111728] border border-white/15 shadow-2xl p-3 flex flex-col gap-2">
                     <div className="text-xs font-bold text-white">{tr("Messaggio a tutti gli schermi della band")}</div>
                     <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
                       <input type="checkbox" checked={cueSpeak} onChange={(e) => setCueSpeak(e.target.checked)} className="w-4 h-4 accent-amber-400" />
@@ -386,12 +387,18 @@ export const StageView: React.FC<StageViewProps> = ({
           backing={backing}
           activeSong={activeSong}
           titleOf={(id) => show.songs.find((s) => s.id === id)?.title ?? ''}
+          songOf={(id) => show.songs.find((s) => s.id === id)}
+          nextSongOf={(id) => {
+            const i = setlistSongs.findIndex((s) => s.id === id);
+            return i >= 0 ? (setlistSongs[i + 1] ?? null) : null;
+          }}
           canControl={canControlBacking}
           onPlay={onBackingPlay}
           onStop={onBackingStop}
           onRescan={onBackingRescan}
           onRepeat={onBackingRepeat}
           onSettings={onBackingSettings}
+          compact={subTab === 'stand' || subTab === 'prompter'}
         />
       )}
 

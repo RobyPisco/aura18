@@ -1,4 +1,5 @@
 import { PdfPages } from './PdfPages';
+import { HoldButton } from './HoldButton';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   type AnnotationStroke,
@@ -58,6 +59,9 @@ const INK_COLORS = [
   { name: tr("Verde"), hex: '#4ade80' },
 ];
 
+/** Hold time to change song from the stand while the backing tracks play it */
+const SONG_CHANGE_HOLD_MS = 700;
+
 interface MusicStandViewProps {
   show: ShowState;
   activeSetlist: Setlist | null;
@@ -91,6 +95,8 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
   onActivateSong,
   onRefreshShow,
 }) => {
+  /** The backing tracks are playing this song: changing song needs a hold */
+  const songLocked = backingRatio !== null;
   const [roleId, setRoleId] = useState<string>(() => localStorage.getItem('aura18.standRole') ?? 'default');
   const [transpose, setTranspose] = useState<number>(0);
   const [fontSize, setFontSize] = useState<number>(19);
@@ -428,6 +434,11 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
       }}
       onTouchEnd={(e) => {
         if (drawMode || !touchStartRef.current || e.changedTouches.length !== 1) return;
+        // While the backing tracks play this song a stray swipe must not change the song
+        if (songLocked) {
+          touchStartRef.current = null;
+          return;
+        }
         const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
         const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
         touchStartRef.current = null;
@@ -469,7 +480,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
             <button
               type="button"
               onClick={() => setCompact(false)}
-              className="px-2 py-1 rounded-lg bg-[#151c2c] text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              className="h-10 px-3 rounded-lg bg-[#151c2c] text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
               <ChevronDown className="w-3.5 h-3.5" /> {tr("Espandi")}
             </button>
@@ -504,7 +515,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               <select
                 value={roleId}
                 onChange={(e) => setRoleId(e.target.value)}
-                className="h-8 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-slate-200"
+                className="h-10 px-2 rounded-lg bg-[#070a10] border border-white/15 text-xs text-slate-200"
                 title={tr("Ruolo strumento su questo dispositivo")}
               >
                 {ROLES.map((r) => (
@@ -514,12 +525,12 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 ))}
               </select>
 
-              <div className="flex items-center gap-1 bg-[#070a10] px-1.5 h-8 rounded-lg border border-white/10 text-xs">
+              <div className="flex items-center gap-1 bg-[#070a10] px-1.5 h-10 rounded-lg border border-white/10 text-xs">
                 <span className="text-[10px] text-slate-400">{tr("Trasp")}</span>
                 <button
                   type="button"
                   onClick={() => setTranspose((t) => t - 1)}
-                  className="w-6 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+                  className="w-8 h-8 rounded-md bg-[#151c2c] text-white font-bold cursor-pointer"
                 >
                   −
                 </button>
@@ -529,24 +540,24 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setTranspose((t) => t + 1)}
-                  className="w-6 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+                  className="w-8 h-8 rounded-md bg-[#151c2c] text-white font-bold cursor-pointer"
                 >
                   +
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 bg-[#070a10] px-1.5 h-8 rounded-lg border border-white/10 text-xs">
+              <div className="flex items-center gap-1 bg-[#070a10] px-1.5 h-10 rounded-lg border border-white/10 text-xs">
                 <button
                   type="button"
                   onClick={() => setFontSize((f) => Math.max(13, f - 2))}
-                  className="w-6 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+                  className="w-8 h-8 rounded-md bg-[#151c2c] text-white font-bold cursor-pointer"
                 >
                   A-
                 </button>
                 <button
                   type="button"
                   onClick={() => setFontSize((f) => Math.min(36, f + 2))}
-                  className="w-6 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+                  className="w-8 h-8 rounded-md bg-[#151c2c] text-white font-bold cursor-pointer"
                 >
                   A+
                 </button>
@@ -555,7 +566,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               <button
                 type="button"
                 onClick={() => setDarkStage((v) => !v)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
+                className={`h-10 px-2.5 rounded-lg text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
                   darkStage
                     ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40'
                     : 'bg-white text-slate-900 border-white'
@@ -569,7 +580,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               <button
                 type="button"
                 onClick={() => setDrawMode((v) => !v)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-bold border flex items-center gap-1 cursor-pointer ${
+                className={`h-10 px-2.5 rounded-lg text-xs font-bold border flex items-center gap-1 cursor-pointer ${
                   drawMode
                     ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
                     : 'bg-[#141a27] text-slate-300 border-white/10 hover:text-white'
@@ -583,7 +594,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPedalModalOpen(true)}
-                className="h-8 px-2.5 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                className="h-10 px-2.5 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 title={tr("Configura pedale Bluetooth (AirTurn, PageFlip...)")}
               >
                 <Footprints className="w-3.5 h-3.5 text-cyan-400" />
@@ -593,7 +604,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCompact(true)}
-                className="h-8 px-2 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 cursor-pointer"
+                className="h-10 px-2 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 cursor-pointer"
                 title={tr("Comprimi barra per massimo spazio spartito")}
               >
                 <ChevronUp className="w-4 h-4" />
@@ -602,7 +613,7 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="h-8 px-2 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 cursor-pointer"
+                className="h-10 px-2 rounded-lg bg-[#141a27] hover:bg-[#1e273d] border border-white/10 text-slate-300 cursor-pointer"
                 title={tr("Schermo intero")}
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -830,26 +841,37 @@ export const MusicStandView: React.FC<MusicStandViewProps> = ({
 
       {/* Bottom Stage Navigation Footer */}
       {!compact && (
-        <div className="shrink-0 h-11 px-4 bg-[#0b0f18] border-t border-white/10 flex items-center justify-between gap-2">
-          <button
-            type="button"
+        <div className="shrink-0 min-h-16 px-2 sm:px-4 py-2 bg-stage-panel border-t border-stage-line flex items-center justify-between gap-2">
+          <HoldButton
+            holdMs={songLocked ? SONG_CHANGE_HOLD_MS : 0}
             disabled={!prevSong}
-            onClick={() => prevSong && onActivateSong(prevSong)}
-            className="px-3.5 h-8 rounded-lg bg-[#151c2c] hover:bg-[#1e2940] disabled:opacity-30 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+            onConfirm={() => prevSong && onActivateSong(prevSong)}
+            holdingLabel={tr("Tieni…")}
+            title={songLocked ? tr("Basi in corso: tieni premuto per cambiare brano") : undefined}
+            className="max-w-[40%] min-w-0 px-3 sm:px-4 h-12 rounded-xl bg-stage-raised hover:bg-[#1e2940] border border-stage-line disabled:opacity-30 text-slate-200 text-sm font-bold flex items-center gap-1 cursor-pointer"
           >
-            <ChevronLeft className="w-4 h-4" /> {prevSong ? prevSong.title : tr("Inizio")}
-          </button>
-          <span className="text-[11px] text-slate-500 hidden sm:inline">
-            {tr("Swipe ← → · Pedale (")}{pedalMap.prevSong}/{pedalMap.nextSong}{tr(") · Annotazioni sincronizzate (")}{strokes.length})
+            <ChevronLeft className="w-5 h-5 shrink-0" /> <span className="truncate">{prevSong ? prevSong.title : tr("Inizio")}</span>
+          </HoldButton>
+          <span className={`text-xs text-center hidden sm:inline ${songLocked ? 'text-amber-200/80' : 'text-slate-500'}`}>
+            {songLocked ? (
+              tr("Basi in corso: tieni premuto per cambiare brano")
+            ) : (
+              <>
+                {tr("Swipe ← → · Pedale (")}{pedalMap.prevSong}/{pedalMap.nextSong}{tr(") · Annotazioni sincronizzate (")}{strokes.length})
+              </>
+            )}
           </span>
-          <button
-            type="button"
+          <HoldButton
+            holdMs={songLocked ? SONG_CHANGE_HOLD_MS : 0}
             disabled={!nextSong}
-            onClick={() => nextSong && onActivateSong(nextSong)}
-            className="px-3.5 h-8 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+            onConfirm={() => nextSong && onActivateSong(nextSong)}
+            holdingLabel={tr("Tieni…")}
+            title={songLocked ? tr("Basi in corso: tieni premuto per cambiare brano") : undefined}
+            className="max-w-[60%] min-w-0 px-3 sm:px-4 h-12 rounded-xl bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-sm sm:text-base font-bold flex items-center gap-1.5 cursor-pointer"
           >
-            {nextSong ? nextSong.title : tr("Fine")} <ChevronRight className="w-4 h-4" />
-          </button>
+            <span className="text-[11px] uppercase tracking-wide text-cyan-100/80 shrink-0">{nextSong ? tr("Prossimo") : ''}</span>
+            <span className="truncate">{nextSong ? nextSong.title : tr("Fine")}</span> <ChevronRight className="w-5 h-5 shrink-0" />
+          </HoldButton>
         </div>
       )}
 

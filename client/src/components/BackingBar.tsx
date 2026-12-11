@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LANGUAGES, type BackingState, type Lang, type Song } from '@aura18/shared';
-import { AlertTriangle, FolderOpen, Megaphone, Play, RefreshCw, Square } from 'lucide-react';
+import { AlertTriangle, FolderOpen, Loader2, Megaphone, Play, RefreshCw, Square } from 'lucide-react';
 import { formatDuration } from './SetlistPanel';
 
 import { tr } from '@aura18/shared';
@@ -14,12 +14,26 @@ export function backingPosition(b: BackingView | null, now = Date.now()): number
 }
 
 const HOLD_MS = 1000;
+/** Stop is also held (shorter): a brushed screen never cuts the song in the middle of a gig */
+const HOLD_STOP_MS = 600;
+
+/** "23.2" (bar.beat) from the position, assuming the file starts on bar 1 (as Reaper renders the regions) */
+export function barBeat(posSec: number, bpm: number | undefined, timeSig: string | undefined): { bar: number; beat: number } | null {
+  if (!bpm || bpm < 20 || bpm > 400) return null;
+  const perBar = Math.max(1, Math.min(16, Number(/^(\d+)/.exec(timeSig ?? '')?.[1]) || 4));
+  const beats = Math.floor(Math.max(0, posSec) / (60 / bpm));
+  return { bar: Math.floor(beats / perBar) + 1, beat: (beats % perBar) + 1 };
+}
 
 interface BackingBarProps {
   backing: BackingView | null;
   activeSong: Song | null;
   /** Title of any song (the one playing may differ from the active one for a moment) */
   titleOf: (songId: string) => string;
+  /** The song with this id (bpm, metre, duration) */
+  songOf?: (songId: string) => Song | undefined;
+  /** The song after this one in the setlist */
+  nextSongOf?: (songId: string) => Song | null;
   /** This device may start/stop (PC, engineer, or a device allowed by the admin) */
   canControl: boolean;
   onPlay: (songId?: string, force?: boolean) => void;
@@ -28,23 +42,26 @@ interface BackingBarProps {
   /** Say the last in-ear announcement again */
   onRepeat?: () => void;
   onSettings?: (s: { announceNext?: boolean; announceLang?: Lang }) => void;
+  /** Slimmer version over the music stand and the teleprompter (the lyrics need the room) */
+  compact?: boolean;
 }
 
 /**
- * Backing tracks transport for the stage: hold Play for a second to start (no accidental
- * starts), Stop is immediate. Shows progress, missing files and the safety warnings.
+ * Backing tracks transport for the stage (StageTraxx style): big hold-to-start Play and
+ * hold-to-stop Stop, the song playing, the next one, time left, bar/beat and progress.
  */
-export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, titleOf, canControl, onPlay, onStop, onRescan, onRepeat, onSettings }) => {
+export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, titleOf, songOf, nextSongOf, canControl, onPlay, onStop, onRescan, onRepeat, onSettings, compact = false }) => {
   const [now, setNow] = useState(() => Date.now());
-  const [hold, setHold] = useState(0); // 0..1 while holding Play
+  const [hold, setHold] = useState(0); // 0..1 while holding Play/Stop
   const holdStart = useRef<number | null>(null);
   const raf = useRef<number | null>(null);
   const [showFolder, setShowFolder] = useState(false);
 
   const playing = backing?.status === 'playing';
+  const loading = backing?.status === 'loading';
   useEffect(() => {
     if (!playing) return;
-    const id = window.setInterval(() => setNow(Date.now()), 200);
+    const id = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(id);
   }, [playing]);
 
@@ -54,15 +71,15 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
     raf.current = null;
     setHold(0);
   };
-  const startHold = () => {
+  const startHold = (ms: number, action: () => void) => {
     holdStart.current = performance.now();
     const step = () => {
       if (holdStart.current === null) return;
-      const p = Math.min(1, (performance.now() - holdStart.current) / HOLD_MS);
+      const p = Math.min(1, (performance.now() - holdStart.current) / ms);
       setHold(p);
       if (p >= 1) {
         cancelHold();
-        onPlay(activeSong?.id);
+        action();
         return;
       }
       raf.current = requestAnimationFrame(step);
@@ -70,103 +87,181 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
     raf.current = requestAnimationFrame(step);
   };
   useEffect(() => cancelHold, []);
+  // Play turns into Stop under the finger: never carry a hold across
+  useEffect(() => cancelHold(), [playing]);
 
   if (!backing) return null;
-  const songId = playing ? backing.songId : activeSong?.id;
+  const songId = playing || loading ? (backing.songId ?? activeSong?.id) : activeSong?.id;
+  const song = songId ? (songOf?.(songId) ?? (activeSong?.id === songId ? activeSong : undefined)) : undefined;
+  const next = songId ? (nextSongOf?.(songId) ?? null) : null;
   const stems = songId ? backing.library[songId] : undefined;
   const hasStems = Boolean(stems && (stems.base || stems.click || stems.cue));
   const pos = backingPosition(backing, now);
   const dur = playing ? backing.durationSec : 0;
   const pct = dur > 0 ? Math.min(100, (pos / dur) * 100) : 0;
   const blocking = backing.warnings.length > 0 && !playing;
-
+  const bb = playing ? barBeat(pos, song?.bpm, song?.timeSig) : null;
   const missing = stems ? (['base', 'click', 'cue'] as const).filter((r) => !stems[r]) : [];
+  const error = backing.status === 'error' || (backing.supported && !backing.outputAvailable) || !backing.supported;
+
+  const chip = playing
+    ? { text: tr("In riproduzione"), cls: 'bg-stage-go/20 text-emerald-300 border-emerald-400/50', dot: 'bg-emerald-400 animate-pulse' }
+    : loading
+      ? { text: tr("Caricamento…"), cls: 'bg-cyan-500/15 text-cyan-200 border-cyan-400/40', dot: 'bg-cyan-300 animate-pulse' }
+      : error
+        ? { text: tr("Errore"), cls: 'bg-red-500/15 text-red-300 border-red-400/50', dot: 'bg-red-400' }
+        : !hasStems
+          ? { text: tr("Nessuna base"), cls: 'bg-white/5 text-slate-400 border-white/15', dot: 'bg-slate-500' }
+          : blocking || missing.length
+            ? { text: tr("Da controllare"), cls: 'bg-amber-500/15 text-amber-200 border-amber-400/50', dot: 'bg-amber-400' }
+            : { text: tr("Pronto"), cls: 'bg-stage-go/15 text-emerald-300 border-emerald-400/40', dot: 'bg-emerald-400' };
+
+  const detail = playing || loading || error
+    ? null
+    : hasStems
+      ? missing.length
+        ? tr("manca {list}", { list: missing.join(', ') })
+        : tr("base, click e cue pronti")
+      : tr("nessuna base per questo brano");
+
+  const holdKeys = (ms: number, action: () => void) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      startHold(ms, action);
+    },
+    onPointerUp: cancelHold,
+    onPointerCancel: cancelHold,
+    onPointerLeave: cancelHold,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && holdStart.current === null) startHold(ms, action);
+    },
+    onKeyUp: cancelHold,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+  const transportBtn =
+    `relative ${compact ? 'h-14' : 'h-16'} min-w-[128px] sm:min-w-[156px] px-5 rounded-2xl text-white font-extrabold text-lg flex items-center justify-center gap-2.5 cursor-pointer shrink-0 overflow-hidden touch-none select-none shadow-lg transition-colors`;
 
   return (
-    <div className="shrink-0 px-2 sm:px-4 py-2 bg-[#0b0f17] border-b border-white/[0.07] flex flex-col gap-1.5">
-      <div className="flex items-center gap-2 sm:gap-3">
+    <div className={`shrink-0 px-2 sm:px-4 ${compact ? 'pt-2 pb-1.5' : 'pt-2.5 pb-2'} bg-stage-panel border-b border-stage-line flex flex-col gap-2`}>
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2">
         {canControl &&
           (playing ? (
             <button
               type="button"
-              onClick={onStop}
-              aria-label={tr("Ferma le basi")}
-              className="h-12 px-5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm flex items-center gap-2 cursor-pointer shrink-0"
+              {...holdKeys(HOLD_STOP_MS, onStop)}
+              aria-label={tr("Ferma le basi: tieni premuto")}
+              title={tr("Tieni premuto per fermare")}
+              className={`${transportBtn} bg-stage-stop hover:bg-red-500 shadow-red-900/40`}
             >
-              <Square className="w-5 h-5" fill="currentColor" /> {tr("Stop")}
+              <span className="absolute inset-y-0 left-0 bg-white/30 pointer-events-none" style={{ width: `${hold * 100}%` }} />
+              <Square className="w-6 h-6 relative" fill="currentColor" />
+              <span className="relative">{hold > 0 ? tr("Tieni…") : tr("Stop")}</span>
+            </button>
+          ) : loading ? (
+            <button type="button" disabled aria-label={tr("Caricamento…")} className={`${transportBtn} bg-cyan-800/70 cursor-wait`}>
+              <Loader2 className="w-6 h-6 animate-spin" />
+              <span>{tr("Carico…")}</span>
             </button>
           ) : (
             <button
               type="button"
               disabled={!hasStems || !backing.supported}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                startHold();
-              }}
-              onPointerUp={cancelHold}
-              onPointerCancel={cancelHold}
-              onPointerLeave={cancelHold}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && holdStart.current === null) startHold();
-              }}
-              onKeyUp={cancelHold}
+              {...holdKeys(HOLD_MS, () => onPlay(activeSong?.id))}
               aria-label={tr("Avvia le basi: tieni premuto un secondo")}
               title={tr("Tieni premuto un secondo per partire")}
-              className="relative h-12 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-2 cursor-pointer shrink-0 overflow-hidden touch-none select-none disabled:opacity-35 disabled:cursor-not-allowed"
+              className={`${transportBtn} bg-emerald-600 hover:bg-emerald-500 shadow-emerald-900/40 disabled:bg-stage-raised disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed`}
             >
-              <span className="absolute inset-y-0 left-0 bg-emerald-300/40 pointer-events-none" style={{ width: `${hold * 100}%` }} />
-              <Play className="w-5 h-5 relative" fill="currentColor" />
+              <span className="absolute inset-y-0 left-0 bg-white/30 pointer-events-none" style={{ width: `${hold * 100}%` }} />
+              <Play className="w-6 h-6 relative" fill="currentColor" />
               <span className="relative">{hold > 0 ? tr("Tieni…") : tr("Play")}</span>
             </button>
           ))}
 
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="text-sm font-semibold text-white truncate">
-              {playing ? tr("In riproduzione") : tr("Basi")}
-              {songId && (
-                <span className="text-slate-400 font-normal">
-                  {' '}
-                  · {titleOf(songId)}
-                </span>
-              )}
+        {/* Now / next */}
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`shrink-0 inline-flex items-center gap-1.5 h-6 px-2 rounded-md border text-[11px] font-extrabold uppercase tracking-wide ${chip.cls}`}>
+              <span className={`w-2 h-2 rounded-full ${chip.dot}`} aria-hidden />
+              {chip.text}
             </span>
-            <span className="text-xs tabular-nums text-slate-300">
-              {playing ? `${formatDuration(pos)} / ${formatDuration(dur)}` : hasStems ? `${missing.length ? `manca ${missing.join(', ')}` : tr("base, click e cue pronti")}` : tr("nessuna base per questo brano")}
-            </span>
+            {detail && <span className="hidden sm:inline text-xs text-stage-muted truncate">{detail}</span>}
           </div>
-          <div className="mt-1 h-2 rounded-full bg-[#1c2230] overflow-hidden" aria-hidden>
-            <div className={`h-full rounded-full ${playing ? 'bg-emerald-400' : 'bg-transparent'}`} style={{ width: `${pct}%` }} />
+          <div className={`text-xl ${compact ? 'sm:text-2xl' : 'sm:text-3xl'} font-extrabold text-white leading-tight truncate`} title={songId ? titleOf(songId) : undefined}>
+            {songId ? titleOf(songId) : tr("Basi")}
           </div>
+          {next && (
+            <div className="text-sm sm:text-base font-semibold text-stage-next truncate">
+              <span className="text-stage-muted font-bold uppercase text-[11px] sm:text-xs tracking-wide mr-1.5">{tr("Prossimo")}</span>
+              {next.title}
+              {next.key && <span className="text-amber-200/75 font-bold"> · {next.key}</span>}
+            </div>
+          )}
         </div>
 
-        {canControl && onRepeat && backing.lastAnnouncement && (
+        {/* Time: remaining big (as on a backing-track player), elapsed and bar.beat small */}
+        <div className="order-last sm:order-none basis-full sm:basis-auto flex sm:flex-col items-end sm:items-end justify-between gap-x-4 shrink-0 font-mono-num">
+          {playing ? (
+            <>
+              <div className="flex items-baseline gap-3 sm:order-2 text-sm sm:text-base text-slate-300">
+                <span aria-label={tr("Tempo trascorso")}>{formatDuration(pos)}</span>
+                <span className="text-slate-500">/ {formatDuration(dur)}</span>
+                {bb && (
+                  <span className="inline-flex items-center gap-1.5 text-cyan-200" aria-label={tr("Battuta")}>
+                    <span className={`w-2.5 h-2.5 rounded-full ${bb.beat === 1 ? 'bg-cyan-300' : 'bg-cyan-700'}`} aria-hidden />
+                    {bb.bar}.{bb.beat}
+                  </span>
+                )}
+              </div>
+              <div className={`font-sans text-4xl ${compact ? 'sm:text-5xl' : 'sm:text-6xl'} font-extrabold text-white leading-none tabular-nums tracking-tight`} aria-label={tr("Tempo rimanente")}>
+                −{formatDuration(Math.max(0, dur - pos))}
+              </div>
+            </>
+          ) : (
+            <div className="ml-auto font-sans text-3xl sm:text-5xl font-extrabold text-slate-500 leading-none tabular-nums tracking-tight">
+              {song?.durationSec ? formatDuration(song.durationSec) : '–:––'}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {canControl && onRepeat && backing.lastAnnouncement && (
+            <button
+              type="button"
+              onClick={onRepeat}
+              aria-label={tr("Ripeti in cuffia: {lastAnnouncement}", { lastAnnouncement: backing.lastAnnouncement })}
+              title={tr("Ripeti in cuffia: “{lastAnnouncement}”", { lastAnnouncement: backing.lastAnnouncement })}
+              className="h-12 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Megaphone className="w-5 h-5" /> <span className="hidden lg:inline">{tr("Ripeti")}</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={onRepeat}
-            aria-label={tr("Ripeti in cuffia: {lastAnnouncement}", { lastAnnouncement: backing.lastAnnouncement })}
-            title={tr("Ripeti in cuffia: “{lastAnnouncement}”", { lastAnnouncement: backing.lastAnnouncement })}
-            className="h-10 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            onClick={() => setShowFolder((v) => !v)}
+            aria-expanded={showFolder}
+            aria-label={tr("Cartella delle basi")}
+            title={tr("Cartella delle basi")}
+            className={`w-12 h-12 rounded-xl flex items-center justify-center cursor-pointer shrink-0 ${showFolder ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
           >
-            <Megaphone className="w-4 h-4" /> <span className="hidden sm:inline">{tr("Ripeti")}</span>
+            <FolderOpen className="w-5 h-5" />
           </button>
-        )}
+        </div>
+      </div>
 
-        <button
-          type="button"
-          onClick={() => setShowFolder((v) => !v)}
-          aria-expanded={showFolder}
-          aria-label={tr("Cartella delle basi")}
-          title={tr("Cartella delle basi")}
-          className="w-10 h-10 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer shrink-0"
-        >
-          <FolderOpen className="w-5 h-5" />
-        </button>
+      <div
+        className={`${compact ? 'h-2' : 'h-3'} rounded-full bg-stage-raised overflow-hidden`}
+        role="progressbar"
+        aria-label={tr("Avanzamento della base")}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(dur)}
+        aria-valuenow={Math.round(pos)}
+      >
+        <div className={`h-full rounded-full ${playing ? 'bg-gradient-to-r from-emerald-500 to-emerald-300' : loading ? 'bg-cyan-500/50 animate-pulse w-full' : 'bg-transparent'}`} style={playing ? { width: `${pct}%` } : undefined} />
       </div>
 
       {backing.supported && !backing.outputAvailable && (
-        <p className="text-xs text-amber-200 flex flex-wrap items-center gap-1.5" role="status">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+        <p className="text-sm text-amber-200 flex flex-wrap items-center gap-1.5 bg-amber-500/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5" role="status">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
           {tr('Scheda audio del mixer non trovata: collega l’XR18 al PC con il cavo USB e installa il driver Behringer “X-AIR USB Audio Driver”.')}
           <a href="https://www.behringer.com/products/0605-AAD" target="_blank" rel="noreferrer" className="underline text-amber-100 hover:text-white">
             {tr('Pagina del driver')}
@@ -175,17 +270,17 @@ export const BackingBar: React.FC<BackingBarProps> = ({ backing, activeSong, tit
       )}
 
       {backing.status === 'error' && backing.message && (
-        <p className="text-xs text-red-300 flex items-center gap-1.5" role="alert">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {tr(backing.message)}
+        <p className="text-sm font-semibold text-red-200 flex items-center gap-1.5 bg-red-500/10 border border-red-400/40 rounded-lg px-2.5 py-1.5" role="alert">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" /> {tr(backing.message)}
         </p>
       )}
 
       {blocking && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5" role="alert">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5" role="alert">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span className="flex-1 min-w-[200px]">{backing.warnings.map((w) => tr(w)).join(' ')}</span>
           {canControl && backing.outputAvailable && hasStems && (
-            <button type="button" onClick={() => onPlay(activeSong?.id, true)} className="h-8 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 font-bold cursor-pointer">
+            <button type="button" onClick={() => onPlay(activeSong?.id, true)} className="h-10 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 font-bold cursor-pointer">
               {tr("Suona comunque")}
             </button>
           )}

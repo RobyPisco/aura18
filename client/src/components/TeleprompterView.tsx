@@ -380,8 +380,8 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       )}
 
       {/* Top Control Bar */}
-      <div className="shrink-0 px-4 py-2 bg-[#0a0d14]/95 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-2.5 text-xs font-bold text-slate-200 min-w-0">
+      <div className="shrink-0 px-2 sm:px-4 py-2 bg-stage-panel border-b border-stage-line flex flex-wrap items-center justify-between gap-2 z-20">
+        <div className="flex items-center gap-2.5 text-sm font-bold text-slate-200 min-w-0">
           <span className="truncate">
             {tr("Gobbo ·")} <span className="text-cyan-300">{activeSong?.title ?? tr("Nessun brano")}</span>
           </span>
@@ -403,7 +403,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
                 setPlaying(true);
                 if (scrollRef.current) scrollRef.current.scrollTop = 0;
               }}
-              className="px-2.5 h-8 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-400/50 text-red-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 h-10 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-400/50 text-red-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               title={tr("Avvia il brano e premi Invio o clicca una riga per inserire le ancore [[mm:ss]] automaticamente")}
             >
               <CircleDot className="w-3.5 h-3.5 text-red-400" />
@@ -414,14 +414,14 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
               <button
                 type="button"
                 onClick={() => stampLineAtCurrentTime(nextAnchorLineIdx)}
-                className="px-3 h-8 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1 cursor-pointer animate-pulse"
+                className="px-3 h-10 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1 cursor-pointer animate-pulse"
               >
                 {tr("Segna Riga (")}{formatTimeSec(elapsedSec)}{tr(") [Invio]")}
               </button>
               <button
                 type="button"
                 onClick={clearAllAnchors}
-                className="px-2 h-8 rounded-lg bg-[#151c2c] text-slate-300 hover:text-red-400 border border-white/10 text-xs cursor-pointer"
+                className="px-2 h-10 rounded-lg bg-[#151c2c] text-slate-300 hover:text-red-400 border border-white/10 text-xs cursor-pointer"
                 title={tr("Rimuovi tutte le ancore")}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -429,7 +429,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
               <button
                 type="button"
                 onClick={saveRecordedAnchors}
-                className="px-3 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                className="px-3 h-10 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" /> {tr("Salva Tempi")}
               </button>
@@ -440,7 +440,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
                   setDraftLines(null);
                   setPlaying(false);
                 }}
-                className="px-2.5 h-8 rounded-lg bg-[#151c2c] text-slate-400 hover:text-white text-xs cursor-pointer"
+                className="px-2.5 h-10 rounded-lg bg-[#151c2c] text-slate-400 hover:text-white text-xs cursor-pointer"
               >
                 {tr("Annulla")}
               </button>
@@ -450,7 +450,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
           <button
             type="button"
             onClick={() => setMirrorX((v) => !v)}
-            className={`px-2 h-8 rounded-lg text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
+            className={`px-2 h-10 rounded-lg text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
               mirrorX ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50' : 'bg-[#141a27] text-slate-400 border-white/10'
             }`}
             title={tr("Specchia Sinistra/Destra (per vetro teleprompter)")}
@@ -460,7 +460,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
           <button
             type="button"
             onClick={() => setMirrorY((v) => !v)}
-            className={`px-2 h-8 rounded-lg text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
+            className={`px-2 h-10 rounded-lg text-xs font-semibold border flex items-center gap-1 cursor-pointer ${
               mirrorY ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/50' : 'bg-[#141a27] text-slate-400 border-white/10'
             }`}
             title={tr("Specchia Alto/Basso")}
@@ -470,7 +470,7 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="h-8 px-2 rounded-lg bg-[#141a27] text-slate-300 border border-white/10 cursor-pointer"
+            className="h-10 px-2.5 rounded-lg bg-[#141a27] text-slate-300 border border-white/10 cursor-pointer"
             title={tr("Doppio clic o pulsante per Schermo intero")}
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -549,8 +549,8 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
       </div>
 
       {/* Bottom Transport Controls */}
-      <div className="shrink-0 px-4 py-2.5 bg-[#0a0d14]/95 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 z-20">
-        <div className="flex items-center gap-2">
+      <div className="shrink-0 px-2 sm:px-4 py-2 bg-stage-panel border-t border-stage-line flex flex-wrap items-center justify-between gap-2 sm:gap-3 z-20">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -562,9 +562,10 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
                 onSendStageSync({ songId: activeSong?.id ?? null, playing: false, elapsedSec: 0, scrollRatio: 0 });
               }
             }}
-            className="h-9 px-3 rounded-xl bg-[#151c2c] text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            aria-label={tr("Da capo")}
+            className="h-12 px-3.5 rounded-xl bg-stage-raised border border-stage-line text-slate-200 hover:text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> {tr("Inizio")}
+            <RotateCcw className="w-5 h-5" /> <span className="hidden sm:inline">{tr("Da capo")}</span>
           </button>
           <button
             type="button"
@@ -579,15 +580,15 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
                 });
               }
             }}
-            className={`h-9 px-5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+            className={`h-12 sm:min-w-[140px] justify-center px-4 sm:px-5 whitespace-nowrap rounded-xl text-sm font-extrabold flex items-center gap-2 cursor-pointer ${
               playing ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
             }`}
           >
-            {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            {playing ? <Pause className="w-5 h-5" fill="currentColor" /> : <Play className="w-5 h-5" fill="currentColor" />}
             {playing ? tr("Pausa (Spazio)") : tr("Avvia (Spazio)")}
           </button>
-          <div className="px-3 h-9 rounded-xl bg-[#070a10] border border-white/10 flex items-center gap-1.5 font-mono-num text-xs text-cyan-300">
-            <Timer className="w-3.5 h-3.5" />
+          <div className="px-3 h-12 rounded-xl bg-stage-bg border border-stage-line flex items-center gap-1.5 whitespace-nowrap font-mono-num text-base sm:text-lg font-bold text-cyan-300">
+            <Timer className="w-4 h-4" />
             <span>{formatTimeSec(elapsedSec)}</span>
             {activeSong && (
               <span className="text-slate-500">/ {formatTimeSec(activeSong.durationSec)}</span>
@@ -595,12 +596,12 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {anchors.length === 0 && (
             <button
               type="button"
               onClick={() => setSyncByDuration((v) => !v)}
-              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              className={`h-12 px-2.5 sm:px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
                 syncByDuration
                   ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50'
                   : 'bg-[#141a27] text-slate-400 border-white/10'
@@ -610,12 +611,12 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
             </button>
           )}
 
-          <div className="flex items-center gap-1 bg-[#070a10] px-2 py-1 rounded-lg border border-white/10">
+          <div className="flex items-center gap-1 bg-stage-bg px-1.5 sm:px-2 h-12 rounded-xl border border-stage-line">
             <span className="text-slate-400 text-[11px]">{tr("Vel")}</span>
             <button
               type="button"
               onClick={() => setSpeed((s) => Math.max(10, s - 6))}
-              className="w-6 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+              className="w-9 h-9 rounded-lg bg-[#151c2c] text-white font-bold cursor-pointer"
             >
               −
             </button>
@@ -623,24 +624,24 @@ export const TeleprompterView: React.FC<TeleprompterViewProps> = ({
             <button
               type="button"
               onClick={() => setSpeed((s) => Math.min(180, s + 6))}
-              className="w-6 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+              className="w-9 h-9 rounded-lg bg-[#151c2c] text-white font-bold cursor-pointer"
             >
               +
             </button>
           </div>
 
-          <div className="flex items-center gap-1 bg-[#070a10] px-2 py-1 rounded-lg border border-white/10">
+          <div className="flex items-center gap-1 bg-stage-bg px-1.5 sm:px-2 h-12 rounded-xl border border-stage-line">
             <button
               type="button"
               onClick={() => setFontSize((f) => Math.max(20, f - 4))}
-              className="w-7 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+              className="w-9 sm:w-10 h-9 rounded-lg bg-[#151c2c] text-white font-bold cursor-pointer"
             >
               A-
             </button>
             <button
               type="button"
               onClick={() => setFontSize((f) => Math.min(80, f + 4))}
-              className="w-7 h-6 rounded bg-[#151c2c] text-white font-bold cursor-pointer"
+              className="w-9 sm:w-10 h-9 rounded-lg bg-[#151c2c] text-white font-bold cursor-pointer"
             >
               A+
             </button>
