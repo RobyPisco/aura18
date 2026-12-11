@@ -70,6 +70,35 @@ function applyLocalPath(state: MixerState, stripId: string, path: string, value:
   return state;
 }
 
+/** Link to AURA as the page sees it (for the "connessione persa" indicator) */
+export interface LinkStatus {
+  status: 'connecting' | 'online' | 'offline';
+  /** When the current status began (ms, local clock) */
+  since: number;
+  /** Next automatic attempt (ms, local clock), while offline */
+  retryAt: number | null;
+  /** Failed attempts in a row */
+  attempts: number;
+}
+
+/** A Play/Stop that did not reach AURA (never queued and sent later) */
+export interface CommandNotice {
+  kind: 'play' | 'stop';
+  /** offline: not sent at all; unconfirmed: sent, no answer in time; late: arrived too late, dropped */
+  reason: 'offline' | 'unconfirmed' | 'late';
+  at: number;
+}
+
+/** First retry almost at once (a blip), then 1 s, 2 s, 4 s... up to 10 s, each with +-30% jitter */
+export function reconnectDelay(attempt: number, rand: () => number = Math.random): number {
+  const base = attempt === 0 ? 300 : Math.min(10_000, 1000 * 2 ** (attempt - 1));
+  return Math.round(base * (0.7 + rand() * 0.6));
+}
+/** The server sends something at least every 5 s (heartbeat): silence longer than this = dead link */
+const STALE_MS = 10_000;
+/** A Play/Stop older than this is dropped by the server, so it can never happen "later" */
+const COMMAND_TTL_MS = 2500;
+
 export interface DiscoveredMixer {
   ip: string;
   name: string;
@@ -113,6 +142,14 @@ export function useMixerStore() {
   /** Bumped after pairing so the WebSocket reconnects with the new session cookie */
   const [wsEpoch, setWsEpoch] = useState(0);
   const reconnect = useCallback(() => setWsEpoch((n) => n + 1), []);
+  const [link, setLink] = useState<LinkStatus>(() => ({ status: 'connecting', since: Date.now(), retryAt: null, attempts: 0 }));
+  const [commandNotice, setCommandNotice] = useState<CommandNotice | null>(null);
+  /** Server clock - local clock, from the heartbeats (null until the first one) */
+  const clockOffsetRef = useRef<number | null>(null);
+  const lastMessageAtRef = useRef(0);
+  const pendingCmdsRef = useRef(new Map<string, { kind: CommandNotice['kind']; timer: number }>());
+  /** Set by the connection effect: try again right now (button / tablet woke up) */
+  const retryNowRef = useRef<() => void>(() => undefined);
   const metersRef = useRef<MeterFrame | null>(null);
   const meterListenersRef = useRef<Set<(frame: MeterFrame) => void>>(new Set());
   const wsRef = useRef<WebSocket | null>(null);
@@ -133,24 +170,112 @@ export function useMixerStore() {
   useEffect(() => {
     let closed = false;
     let reconnectTimer: number | null = null;
+    let connectTimer: number | null = null;
+    let attempts = 0;
+    let offsets: number[] = [];
+
+    const clearTimers = () => {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (connectTimer) clearTimeout(connectTimer);
+      reconnectTimer = connectTimer = null;
+    };
+
+    /** Forget a socket at once, without waiting for a close that a dead Wi-Fi may never deliver */
+    const drop = (ws: WebSocket | null) => {
+      if (!ws) return;
+      ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
+      try {
+        ws.close();
+      } catch {
+        // already closed
+      }
+      if (wsRef.current === ws) wsRef.current = null;
+    };
+
+    const lost = () => {
+      setWsConnected(false);
+      // Commands waiting for an answer will not get one
+      for (const [, p] of pendingCmdsRef.current) clearTimeout(p.timer);
+      if (pendingCmdsRef.current.size) {
+        const last = [...pendingCmdsRef.current.values()].pop()!;
+        setCommandNotice({ kind: last.kind, reason: 'unconfirmed', at: Date.now() });
+      }
+      pendingCmdsRef.current.clear();
+    };
+
+    const scheduleReconnect = () => {
+      if (closed || reconnectTimer) return;
+      const delay = reconnectDelay(attempts);
+      attempts++;
+      const now = Date.now();
+      setLink((l) => ({ status: 'offline', since: l.status === 'offline' ? l.since : now, retryAt: now + delay, attempts }));
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, delay);
+    };
+
+    const retryNow = () => {
+      if (closed) return;
+      clearTimers();
+      if (wsRef.current) {
+        drop(wsRef.current);
+        lost();
+      }
+      attempts = 0;
+      connect();
+    };
+    retryNowRef.current = retryNow;
 
     const connect = () => {
+      if (closed) return;
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${proto}//${window.location.host}/ws?deviceId=${encodeURIComponent(deviceId)}`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
-
-      ws.onopen = () => setWsConnected(true);
-      ws.onclose = () => {
-        setWsConnected(false);
-        if (!closed) {
-          reconnectTimer = window.setTimeout(connect, 1200);
+      setLink((l) => (l.status === 'online' ? { status: 'connecting', since: Date.now(), retryAt: null, attempts } : { ...l, retryAt: null }));
+      // A connection attempt into a dead Wi-Fi can hang for a long time: give up and retry
+      connectTimer = window.setTimeout(() => {
+        connectTimer = null;
+        if (ws.readyState === WebSocket.CONNECTING) {
+          drop(ws);
+          scheduleReconnect();
         }
+      }, 6000);
+
+      ws.onopen = () => {
+        if (connectTimer) clearTimeout(connectTimer);
+        connectTimer = null;
+        attempts = 0;
+        lastMessageAtRef.current = Date.now();
+        setWsConnected(true);
+        setLink({ status: 'online', since: Date.now(), retryAt: null, attempts: 0 });
+        // Everything (mixer, show, backing...) is sent again by the server on every connection
+      };
+      ws.onclose = () => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
+        if (connectTimer) clearTimeout(connectTimer);
+        connectTimer = null;
+        lost();
+        scheduleReconnect();
       };
       ws.onmessage = (ev) => {
+        lastMessageAtRef.current = Date.now();
         try {
           const msg = JSON.parse(ev.data) as ServerWsMessage;
-          if (msg.type === 'full_state') {
+          if (msg.type === 'heartbeat') {
+            // Keep the largest recent offset: a heartbeat that arrived late understates it
+            offsets = [...offsets.slice(-5), msg.serverTime - Date.now()];
+            clockOffsetRef.current = Math.max(...offsets);
+          } else if (msg.type === 'command_ack') {
+            const p = pendingCmdsRef.current.get(msg.cmdId);
+            if (p) {
+              clearTimeout(p.timer);
+              pendingCmdsRef.current.delete(msg.cmdId);
+              if (!msg.ok) setCommandNotice({ kind: p.kind, reason: 'late', at: Date.now() });
+            }
+          } else if (msg.type === 'full_state') {
             setState(msg.state);
           } else if (msg.type === 'param_updated') {
             setState((prev) => (prev ? applyLocalPath(prev, msg.stripId, msg.path, msg.value) : prev));
@@ -217,14 +342,56 @@ export function useMixerStore() {
       };
     };
 
+    // Dead link with no close event (router rebooted, out of range): noticed by the silence
+    const watchdog = window.setInterval(() => {
+      const ws = wsRef.current;
+      if (ws?.readyState === WebSocket.OPEN && Date.now() - lastMessageAtRef.current > STALE_MS) {
+        drop(ws);
+        lost();
+        scheduleReconnect();
+      }
+    }, 2000);
+
+    // Tablet screen back on / Wi-Fi back: do not wait for the backoff timer
+    let probe: number | null = null;
+    const onWake = () => {
+      if (document.visibilityState === 'hidden') return;
+      const ws = wsRef.current;
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        retryNow();
+        return;
+      }
+      if (ws.readyState === WebSocket.OPEN && Date.now() - lastMessageAtRef.current > 4000) {
+        // Probably killed while asleep: a live link delivers something within ~1.5 s
+        const wokeAt = Date.now();
+        if (probe) clearTimeout(probe);
+        probe = window.setTimeout(() => {
+          probe = null;
+          if (wsRef.current === ws && lastMessageAtRef.current < wokeAt) retryNow();
+        }, 1500);
+      }
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('pageshow', onWake);
+    window.addEventListener('online', onWake);
+
     connect();
     return () => {
       closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearTimers();
+      clearInterval(watchdog);
+      if (probe) clearTimeout(probe);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('pageshow', onWake);
+      window.removeEventListener('online', onWake);
       if (cueTimerRef.current) clearTimeout(cueTimerRef.current);
-      wsRef.current?.close();
+      drop(wsRef.current);
+      retryNowRef.current = () => undefined;
     };
   }, [deviceId, isLocalhost, wsEpoch]);
+
+  const retryConnection = useCallback(() => retryNowRef.current(), []);
+  const dismissCommandNotice = useCallback(() => setCommandNotice(null), []);
 
   const send = useCallback((msg: ClientWsMessage) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -313,8 +480,30 @@ export function useMixerStore() {
   const undo = useCallback(() => send({ type: 'undo' }), [send]);
   const resetAll = useCallback(() => send({ type: 'reset_all' }), [send]);
   const keepChanges = useCallback(() => send({ type: 'keep_changes' }), [send]);
-  const backingPlay = useCallback((songId?: string, force?: boolean) => send({ type: 'backing_play', songId, force }), [send]);
-  const backingStop = useCallback(() => send({ type: 'backing_stop' }), [send]);
+  /**
+   * Play/Stop: sent only if the link is alive right now, with a deadline, and confirmed by the
+   * server. Never queued: pressed while offline, the band is told it did not go through.
+   */
+  const sendTimed = useCallback((msg: Extract<ClientWsMessage, { type: 'backing_play' | 'backing_stop' }>): boolean => {
+    const kind: CommandNotice['kind'] = msg.type === 'backing_play' ? 'play' : 'stop';
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN || Date.now() - lastMessageAtRef.current > 6000) {
+      setCommandNotice({ kind, reason: 'offline', at: Date.now() });
+      return false;
+    }
+    const cmdId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const offset = clockOffsetRef.current;
+    ws.send(JSON.stringify({ ...msg, cmdId, deadline: offset === null ? undefined : Date.now() + offset + COMMAND_TTL_MS }));
+    const timer = window.setTimeout(() => {
+      if (!pendingCmdsRef.current.delete(cmdId)) return;
+      setCommandNotice({ kind, reason: 'unconfirmed', at: Date.now() });
+    }, COMMAND_TTL_MS + 500);
+    pendingCmdsRef.current.set(cmdId, { kind, timer });
+    setCommandNotice((n) => (n?.kind === kind ? null : n));
+    return true;
+  }, []);
+  const backingPlay = useCallback((songId?: string, force?: boolean) => sendTimed({ type: 'backing_play', songId, force }), [sendTimed]);
+  const backingStop = useCallback(() => sendTimed({ type: 'backing_stop' }), [sendTimed]);
   const backingRescan = useCallback(() => send({ type: 'backing_rescan' }), [send]);
   const backingRepeat = useCallback(() => send({ type: 'backing_repeat_announcement' }), [send]);
   const backingSettings = useCallback(
@@ -441,6 +630,10 @@ export function useMixerStore() {
     sendBinaryPcm,
     state,
     wsConnected,
+    link,
+    retryConnection,
+    commandNotice,
+    dismissCommandNotice,
     undoCount,
     undoLabel,
     discovered,

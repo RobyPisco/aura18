@@ -18,6 +18,7 @@ import { AiAssistantModal } from './components/AiAssistantModal';
 import { GoProModal, type GoProCam } from './components/GoProModal';
 import { LockScreenModal } from './components/LockScreenModal';
 import { PairingScreen } from './components/PairingScreen';
+import { ConnectionBanner } from './components/ConnectionBanner';
 
 import { tr } from '@aura18/shared';
 // Lazy-load secondary views so smartphones & older iPads boot Monitor/Mixer/Leggio in milliseconds
@@ -125,6 +126,10 @@ export const App: React.FC = () => {
     sendBinaryPcm,
     state,
     wsConnected,
+    link,
+    retryConnection,
+    commandNotice,
+    dismissCommandNotice,
     undoCount,
     undoLabel,
     discovered,
@@ -301,6 +306,10 @@ export const App: React.FC = () => {
     if (openChannelView) setActiveTab('channel');
   };
 
+  const connectionBanner = (
+    <ConnectionBanner link={link} notice={commandNotice} onRetry={retryConnection} onDismissNotice={dismissCommandNotice} />
+  );
+
   const loadingScreen = (
     <div className="h-[100dvh] w-full bg-[#090b10] flex flex-col items-center justify-center gap-3 text-slate-300">
       <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 animate-pulse" />
@@ -336,6 +345,7 @@ export const App: React.FC = () => {
     return (
       <div className="h-[100dvh] w-full flex flex-col bg-[#080a10] text-slate-100 overflow-hidden relative">
         <StageCueOverlay cue={activeStageCue} onDismiss={dismissStageCue} />
+        {connectionBanner}
         {musicianTab === 'monitor' || !show ? (
           <MonitorMixView
             state={state}
@@ -380,6 +390,7 @@ export const App: React.FC = () => {
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-[#090b10] text-slate-100 overflow-hidden relative">
       <StageCueOverlay cue={activeStageCue} onDismiss={dismissStageCue} />
+      {connectionBanner}
 
       <TopBar
         activeTab={activeTab}
